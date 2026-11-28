@@ -1,7 +1,7 @@
 {
   "last_morning_date": "2026-11-28",
   "last_wake_notice_date": "2026-11-28",
-  "last_sleep_notice_date": "2026-11-27",
+  "last_sleep_notice_date": "2026-11-28",
   "owner_chat_id": "30956754",
   "footer_text": "آخرین خبرهای شیراز",
   "reel_badge": "خبر فوری",
@@ -385,25 +385,25 @@
     "ir_ls_1918628": {
       "h": 1,
       "a": 0,
-      "ft": false,
+      "ft": true,
       "msg_id": 735
     },
     "ir_ls_1918624": {
-      "h": 3,
+      "h": 5,
       "a": 1,
-      "ft": false,
-      "msg_id": 734
+      "ft": true,
+      "msg_id": 743
     },
     "eu_401879227": {
-      "h": 0,
+      "h": 3,
       "a": 0,
-      "ft": false,
+      "ft": true,
       "msg_id": null
     },
     "eu_401879226": {
       "h": 0,
-      "a": 0,
-      "ft": false,
+      "a": 4,
+      "ft": true,
       "msg_id": null
     },
     "eu_401878752": {
@@ -419,9 +419,9 @@
       "msg_id": null
     },
     "eu_401882790": {
-      "h": 0,
-      "a": 0,
-      "ft": false,
+      "h": 3,
+      "a": 4,
+      "ft": true,
       "msg_id": null
     },
     "eu_401882793": {
@@ -437,27 +437,27 @@
       "msg_id": null
     },
     "eu_401884721": {
-      "h": 0,
+      "h": 5,
       "a": 0,
-      "ft": false,
+      "ft": true,
       "msg_id": null
     },
     "eu_401884722": {
       "h": 0,
       "a": 0,
-      "ft": false,
+      "ft": true,
       "msg_id": null
     },
     "eu_401884723": {
-      "h": 0,
-      "a": 0,
-      "ft": false,
+      "h": 2,
+      "a": 1,
+      "ft": true,
       "msg_id": null
     },
     "eu_401884719": {
-      "h": 0,
-      "a": 0,
-      "ft": false,
+      "h": 8,
+      "a": 1,
+      "ft": true,
       "msg_id": null
     },
     "eu_401884726": {
