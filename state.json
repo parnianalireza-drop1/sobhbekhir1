@@ -467,9 +467,9 @@
       "msg_id": null
     },
     "eu_401879229": {
-      "h": 0,
-      "a": 0,
-      "ft": false,
+      "h": 1,
+      "a": 1,
+      "ft": true,
       "msg_id": null
     },
     "eu_401879231": {
@@ -503,9 +503,9 @@
       "msg_id": null
     },
     "eu_401882787": {
-      "h": 0,
-      "a": 0,
-      "ft": false,
+      "h": 1,
+      "a": 1,
+      "ft": true,
       "msg_id": null
     },
     "eu_401882794": {
