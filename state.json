@@ -1,12 +1,12 @@
 {
   "last_morning_date": "2026-11-29",
   "last_wake_notice_date": "2026-11-30",
-  "last_sleep_notice_date": "2026-11-29",
+  "last_sleep_notice_date": "2026-11-30",
   "owner_chat_id": "30956754",
   "footer_text": "آخرین خبرهای شیراز",
   "reel_badge": "خبر فوری",
   "morning_hour": 7,
-  "awaiting_input": "",
+  "awaiting_input": "viral_link",
   "ig_target_page": "shirazlastnews",
   "ig_sessionid": "",
   "matches": {
