@@ -3558,92 +3558,1054 @@ def generate_viral_mg_script(news_text, source_fa=""):
     return None
 
 
-def _ease_out_cubic(x):
-    x = max(0.0, min(1.0, float(x)))
-    return 1.0 - (1.0 - x) ** 3
+import array
+import base64
+import glob
+import math
+import random
+import wave
 
 
-def _build_newsroom_bg(photo_url=""):
-    from PIL import ImageFilter
-    W, H = 1080, 1920
-    raw_bg = None
-    if photo_url:
-        try:
-            r = requests.get(photo_url, headers=HEADERS, timeout=12)
-            if r.status_code == 200 and len(r.content) > 4000:
-                from io import BytesIO
-                im = Image.open(BytesIO(r.content)).convert("RGB")
-                scale = max((W * 1.16) / im.width, (H * 1.16) / im.height)
-                nw, nh = int(im.width * scale), int(im.height * scale)
-                im = im.resize((nw, nh), Image.Resampling.LANCZOS)
-                raw_bg = im
-        except Exception:
-            raw_bg = None
-
-    if raw_bg is None:
-        nw, nh = int(W * 1.16), int(H * 1.16)
-        raw_bg = Image.new("RGB", (nw, nh), (10, 14, 28))
-        d = ImageDraw.Draw(raw_bg)
-        for y in range(0, nh, 4):
-            ratio = y / nh
-            r_c = int(12 + 34 * (1.0 - abs(ratio - 0.35) * 1.6 if abs(ratio - 0.35) < 0.6 else 0))
-            g_c = int(15 + 10 * (1.0 - ratio))
-            b_c = int(32 + 24 * (1.0 - ratio))
-            d.rectangle([0, y, nw, y + 4], fill=(max(8, r_c), max(10, g_c), max(18, b_c)))
-        for x in range(0, nw, 90):
-            d.line([(x, 0), (x, nh)], fill=(25, 34, 58), width=1)
-        for y in range(0, nh, 90):
-            d.line([(0, y), (nw, y)], fill=(25, 34, 58), width=1)
-        raw_bg = raw_bg.filter(ImageFilter.GaussianBlur(radius=1.5))
-
-    dim_bg = raw_bg.filter(ImageFilter.GaussianBlur(radius=12))
-    return raw_bg, dim_bg
+def _find_local_vazirmatn_data_uri():
+    search_patterns = [
+        "*Vazir*.ttf", "*vazir*.ttf", "*Vazir*.woff2",
+        "fonts/*Vazir*.ttf", "/usr/share/fonts/**/*Vazir*.ttf",
+        "/usr/share/fonts/**/*vazir*.ttf",
+    ]
+    for pat in search_patterns:
+        matches = glob.glob(pat, recursive=True)
+        for path in matches:
+            if os.path.isfile(path) and os.path.getsize(path) > 15000:
+                try:
+                    with open(path, "rb") as f:
+                        b64 = base64.b64encode(f.read()).decode("ascii")
+                    fmt = "woff2" if path.lower().endswith(".woff2") else "truetype"
+                    mime = "font/woff2" if fmt == "woff2" else "font/ttf"
+                    return f"@font-face {{ font-family: 'Vazirmatn'; src: url(data:{mime};base64,{b64}) format('{fmt}'); font-weight: 100 900; font-display: swap; }}"
+                except Exception:
+                    pass
+    return ""
 
 
-def _make_vignette_overlay(W, H, top_alpha=185, mid_alpha=145, bot_alpha=235):
-    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(ov)
-    for y in range(0, H, 6):
-        r = y / H
-        if r < 0.35:
-            a = int(top_alpha - (top_alpha - mid_alpha) * (r / 0.35))
-        elif r < 0.72:
-            a = int(mid_alpha + (bot_alpha - mid_alpha) * ((r - 0.35) / 0.37) * 0.55)
-        else:
-            a = int(mid_alpha + (bot_alpha - mid_alpha) * (0.55 + 0.45 * ((r - 0.72) / 0.28)))
-        d.rectangle([0, y, W, y + 6], fill=(8, 11, 20, min(248, max(0, a))))
-    return ov
+def _fetch_photo_as_data_uri(photo_url):
+    if not photo_url:
+        return ""
+    try:
+        r = requests.get(photo_url, headers=HEADERS, timeout=12)
+        if r.status_code == 200 and len(r.content) > 4000:
+            ctype = (r.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip()
+            if not ctype.startswith("image/"):
+                ctype = "image/jpeg"
+            b64 = base64.b64encode(r.content).decode("ascii")
+            return f"data:{ctype};base64,{b64}"
+    except Exception as e:
+        print("[ViralMG] Photo fetch error:", e)
+    return ""
 
 
-def _make_text_card_sprite(width, height, text, font_size=40, accent_rgb=(225, 24, 38), bg_rgba=(14, 18, 30, 228), text_style="flat_white", max_chars=36, max_lines=2):
-    sp = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    d = ImageDraw.Draw(sp)
-    d.rounded_rectangle([0, 0, width - 1, height - 1], radius=24, fill=bg_rgba, outline=(255, 255, 255, 42), width=2)
-    d.rounded_rectangle([width - 18, 14, width - 4, height - 14], radius=7, fill=(*accent_rgb, 255))
+def _build_cinematic_sfx_wav(wav_path, duration_sec, type_windows, boom_times, whoosh_times):
+    sr = 44100
+    total_samples = int(duration_sec * sr)
+    buf = [0.0] * total_samples
+    rng = random.Random(42)
 
-    clean = strip_emojis_for_image(to_fa_digits(text))
-    lines = wrap_persian_lines(clean, max_chars_per_line=max_chars, max_lines=max_lines)
-    if len(lines) == 1:
-        draw_luxury_text(sp, (width - 20) // 2, height // 2, lines[0], font_size, style=text_style, use_display_font=False, max_width=width - 80)
-    else:
-        step = int(font_size * 1.48)
-        start_y = (height // 2) - (step * (len(lines) - 1)) // 2
-        for idx, ln in enumerate(lines):
-            draw_luxury_text(sp, (width - 20) // 2, start_y + idx * step, ln, max(30, font_size - 4), style=text_style, use_display_font=False, max_width=width - 80)
-    return sp
+    def add_boom(t_sec, gain=0.88):
+        start = int(t_sec * sr)
+        n = int(0.70 * sr)
+        phase = 0.0
+        for i in range(n):
+            idx = start + i
+            if idx >= total_samples:
+                break
+            dt = i / sr
+            freq = 36.0 + 95.0 * math.exp(-dt * 9.5)
+            phase += 2.0 * math.pi * freq / sr
+            env = math.exp(-dt * 4.8) * min(1.0, dt / 0.008)
+            punch = (rng.uniform(-1.0, 1.0) * math.exp(-dt * 120.0)) * 0.35
+            buf[idx] += (math.sin(phase) * env + punch) * gain
+
+    def add_whoosh(t_sec, gain=0.42):
+        start = int(t_sec * sr)
+        n = int(0.34 * sr)
+        lp = 0.0
+        for i in range(n):
+            idx = start + i
+            if idx >= total_samples:
+                break
+            p = i / n
+            env = math.sin(math.pi * p) ** 1.6
+            alpha = 0.05 + 0.32 * math.sin(math.pi * p)
+            noise = rng.uniform(-1.0, 1.0)
+            lp = lp + alpha * (noise - lp)
+            buf[idx] += lp * env * gain
+
+    def add_type_click(t_sec, gain=0.34):
+        start = int(t_sec * sr)
+        n = int(0.022 * sr)
+        f1 = rng.uniform(1950.0, 2750.0)
+        f2 = rng.uniform(3800.0, 4900.0)
+        amp_var = rng.uniform(0.82, 1.15)
+        for i in range(n):
+            idx = start + i
+            if idx >= total_samples:
+                break
+            dt = i / sr
+            env = math.exp(-dt * 210.0)
+            tick = (
+                0.55 * math.sin(2.0 * math.pi * f1 * dt)
+                + 0.25 * math.sin(2.0 * math.pi * f2 * dt)
+                + 0.45 * rng.uniform(-1.0, 1.0) * math.exp(-dt * 420.0)
+            )
+            buf[idx] += tick * env * gain * amp_var
+
+    for bt in boom_times:
+        add_boom(bt)
+    for wt in whoosh_times:
+        add_whoosh(wt)
+    for t_start, t_end, char_count in type_windows:
+        if char_count <= 0 or t_end <= t_start:
+            continue
+        clicks = min(max(6, int(char_count * 0.72)), int((t_end - t_start) * 16))
+        step = (t_end - t_start) / max(1, clicks)
+        for c in range(clicks):
+            jitter = rng.uniform(-0.008, 0.008)
+            add_type_click(max(0.0, t_start + c * step + jitter))
+
+    pcm = array.array("h", (max(-32767, min(32767, int(math.tanh(s) * 31500))) for s in buf))
+    if sys.byteorder == "big":
+        pcm.byteswap()
+    with wave.open(wav_path, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(pcm.tobytes())
 
 
-def _paste_with_alpha(base_rgb, sprite_rgba, x, y, alpha_mult=1.0):
-    if alpha_mult <= 0.02:
-        return
-    if alpha_mult >= 0.99:
-        base_rgb.paste(sprite_rgba, (int(x), int(y)), sprite_rgba)
-        return
-    sp = sprite_rgba.copy()
-    r, g, b, a = sp.split()
-    a = a.point(lambda p: int(p * alpha_mult))
-    sp = Image.merge("RGBA", (r, g, b, a))
-    base_rgb.paste(sp, (int(x), int(y)), sp)
+CINEMATIC_NEWS_HTML_TEMPLATE = """<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+<style>
+  __LOCAL_FONT_CSS__
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background: #060913;
+    font-family: 'Vazirmatn', 'Tahoma', sans-serif;
+    color: #ffffff;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .stage {
+    position: relative;
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background: radial-gradient(circle at 20% 20%, #162244 0%, #090d1b 52%, #04060d 100%);
+  }
+
+  /* Background Photo with Cinematic Ken Burns */
+  .bg-layer {
+    position: absolute;
+    inset: -80px;
+    background-size: cover;
+    background-position: center;
+    transform-origin: center center;
+    will-change: transform, filter;
+  }
+  .bg-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px);
+    background-size: 72px 72px;
+    opacity: 0.55;
+  }
+  .bg-vignette {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgba(5, 8, 18, 0.86) 0%,
+      rgba(5, 8, 18, 0.45) 32%,
+      rgba(5, 8, 18, 0.72) 68%,
+      rgba(4, 6, 14, 0.96) 100%
+    );
+  }
+  .bg-glow-red {
+    position: absolute;
+    width: 720px;
+    height: 720px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(235, 22, 46, 0.32) 0%, rgba(235, 22, 46, 0) 70%);
+    top: -180px;
+    right: -180px;
+    filter: blur(20px);
+  }
+  .bg-glow-gold {
+    position: absolute;
+    width: 760px;
+    height: 760px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(245, 190, 56, 0.22) 0%, rgba(245, 190, 56, 0) 70%);
+    bottom: 180px;
+    left: -200px;
+    filter: blur(25px);
+  }
+
+  #fxCanvas {
+    position: absolute;
+    inset: 0;
+    width: 1080px;
+    height: 1920px;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Broadcast Top Bar */
+  .top-laser {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 10px;
+    background: linear-gradient(90deg, #ff1e38, #ffb833, #ff1e38);
+    z-index: 25;
+    box-shadow: 0 0 28px rgba(255, 30, 56, 0.85);
+  }
+  .broadcast-header {
+    position: absolute;
+    top: 64px;
+    left: 60px;
+    right: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 20;
+  }
+  .badge-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 34px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #e6122b 0%, #a8081c 100%);
+    border: 2px solid rgba(255, 220, 140, 0.55);
+    box-shadow: 0 12px 36px rgba(230, 18, 43, 0.52), inset 0 1px 0 rgba(255,255,255,0.35);
+    font-size: 34px;
+    font-weight: 900;
+    letter-spacing: -0.3px;
+  }
+  .live-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 0 16px #ffffff;
+  }
+  .brand-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 26px;
+    border-radius: 999px;
+    background: rgba(12, 16, 30, 0.72);
+    border: 1.5px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(16px);
+  }
+  .brand-handle {
+    font-size: 27px;
+    font-weight: 700;
+    color: #f6c453;
+    direction: ltr;
+  }
+  .eq-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+    height: 28px;
+  }
+  .eq-bar {
+    width: 5px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #ffdf73 0%, #ff2442 100%);
+  }
+
+  /* Scene Containers */
+  .scene {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  /* Scene 1: Explosive Hook */
+  .hook-wrap {
+    position: absolute;
+    top: 470px;
+    left: 64px;
+    right: 64px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 34px;
+  }
+  .hook-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 24px;
+    border-radius: 12px;
+    background: rgba(246, 196, 83, 0.16);
+    border: 1.5px solid rgba(246, 196, 83, 0.55);
+    color: #ffd46b;
+    font-size: 28px;
+    font-weight: 800;
+  }
+  .hook-box {
+    width: 100%;
+    padding: 44px 46px;
+    border-radius: 34px;
+    background: linear-gradient(145deg, rgba(12, 17, 32, 0.84) 0%, rgba(8, 11, 22, 0.76) 100%);
+    border: 2px solid rgba(255, 255, 255, 0.16);
+    border-right: 12px solid #ff1e38;
+    backdrop-filter: blur(22px);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.62);
+  }
+  .hook-title {
+    font-size: 74px;
+    font-weight: 900;
+    line-height: 1.42;
+    color: #ffffff;
+    text-shadow: 0 6px 24px rgba(0, 0, 0, 0.65);
+    min-height: 215px;
+  }
+  .hook-underline {
+    height: 8px;
+    border-radius: 6px;
+    background: linear-gradient(90deg, #ffb833, #ff1e38);
+    margin-top: 26px;
+    box-shadow: 0 0 22px rgba(255, 184, 51, 0.65);
+  }
+  .sub-pill {
+    width: 100%;
+    padding: 28px 36px;
+    border-radius: 26px;
+    background: rgba(15, 21, 38, 0.82);
+    border: 1.5px solid rgba(246, 196, 83, 0.42);
+    backdrop-filter: blur(18px);
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1.55;
+    color: #ffe28a;
+    box-shadow: 0 18px 45px rgba(0, 0, 0, 0.48);
+  }
+
+  /* Typing Cursor */
+  .cursor {
+    display: inline-block;
+    width: 10px;
+    height: 0.92em;
+    background: #ff2644;
+    margin-right: 8px;
+    vertical-align: -0.12em;
+    border-radius: 3px;
+    box-shadow: 0 0 18px rgba(255, 38, 68, 0.95);
+  }
+
+  /* Persistent Mini Header in Scene 2 & 3 */
+  .mini-header {
+    position: absolute;
+    top: 196px;
+    left: 60px;
+    right: 60px;
+    padding: 26px 34px;
+    border-radius: 26px;
+    background: rgba(12, 17, 32, 0.82);
+    border: 1.5px solid rgba(255, 255, 255, 0.14);
+    border-right: 10px solid #f6c453;
+    backdrop-filter: blur(20px);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+    font-size: 38px;
+    font-weight: 800;
+    line-height: 1.48;
+    color: #ffd975;
+    z-index: 15;
+  }
+
+  /* Scene 2: Breaking Cards */
+  .cards-stack {
+    position: absolute;
+    top: 410px;
+    left: 60px;
+    right: 60px;
+    bottom: 300px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 36px;
+  }
+  .news-card {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    padding: 36px 38px;
+    border-radius: 30px;
+    background: linear-gradient(135deg, rgba(15, 21, 38, 0.86) 0%, rgba(10, 14, 26, 0.80) 100%);
+    border: 1.5px solid rgba(255, 255, 255, 0.16);
+    border-right: 10px solid #ff1e38;
+    backdrop-filter: blur(22px);
+    box-shadow: 0 24px 55px rgba(0, 0, 0, 0.52);
+    min-height: 225px;
+  }
+  .news-card.gold-accent {
+    border-right-color: #f6c453;
+  }
+  .card-num {
+    flex-shrink: 0;
+    width: 82px;
+    height: 82px;
+    border-radius: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 38px;
+    font-weight: 900;
+    color: #ffffff;
+    background: linear-gradient(135deg, #ff1e38 0%, #a8081c 100%);
+    box-shadow: 0 10px 26px rgba(255, 30, 56, 0.45);
+  }
+  .news-card.gold-accent .card-num {
+    background: linear-gradient(135deg, #ffd46b 0%, #d49217 100%);
+    color: #0b0f1c;
+    box-shadow: 0 10px 26px rgba(246, 196, 83, 0.42);
+  }
+  .card-text {
+    font-size: 40px;
+    font-weight: 700;
+    line-height: 1.55;
+    color: #f5f7ff;
+  }
+  .card-sheen {
+    position: absolute;
+    top: -40%;
+    width: 180px;
+    height: 200%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.16), transparent);
+    transform: rotate(22deg);
+    pointer-events: none;
+  }
+
+  /* Scene 2: Stats Chart */
+  .stats-wrap {
+    position: absolute;
+    top: 410px;
+    left: 60px;
+    right: 60px;
+    bottom: 290px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 32px;
+  }
+  .chart-panel {
+    padding: 40px 38px;
+    border-radius: 32px;
+    background: rgba(12, 17, 32, 0.86);
+    border: 1.5px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(22px);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    display: flex;
+    flex-direction: column;
+    gap: 34px;
+  }
+  .stat-row {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .stat-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 18px;
+  }
+  .stat-label {
+    font-size: 34px;
+    font-weight: 700;
+    color: #eef2ff;
+  }
+  .stat-val {
+    font-size: 40px;
+    font-weight: 900;
+    color: #ffd46b;
+  }
+  .stat-track {
+    width: 100%;
+    height: 36px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    padding: 4px;
+  }
+  .stat-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #ff1e38 0%, #ff7a33 55%, #ffd46b 100%);
+    box-shadow: 0 0 22px rgba(255, 184, 51, 0.6);
+  }
+  .stat-row:nth-child(2n) .stat-fill {
+    background: linear-gradient(90deg, #00d2ff 0%, #3a7bd5 100%);
+    box-shadow: 0 0 22px rgba(0, 210, 255, 0.55);
+  }
+
+  /* Scene 2: Quote */
+  .quote-wrap {
+    position: absolute;
+    top: 410px;
+    left: 60px;
+    right: 60px;
+    bottom: 290px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 34px;
+  }
+  .quote-card {
+    position: relative;
+    padding: 54px 48px 50px;
+    border-radius: 34px;
+    background: linear-gradient(145deg, rgba(15, 20, 38, 0.90) 0%, rgba(10, 13, 24, 0.84) 100%);
+    border: 2px solid rgba(246, 196, 83, 0.45);
+    border-right: 12px solid #ff1e38;
+    backdrop-filter: blur(22px);
+    box-shadow: 0 28px 65px rgba(0, 0, 0, 0.6);
+  }
+  .quote-mark {
+    position: absolute;
+    top: 12px;
+    left: 36px;
+    font-size: 130px;
+    font-weight: 900;
+    line-height: 1;
+    color: rgba(246, 196, 83, 0.22);
+  }
+  .quote-speaker {
+    display: inline-block;
+    padding: 10px 26px;
+    border-radius: 14px;
+    background: rgba(255, 30, 56, 0.18);
+    border: 1.5px solid rgba(255, 30, 56, 0.65);
+    color: #ffd46b;
+    font-size: 36px;
+    font-weight: 800;
+    margin-bottom: 30px;
+  }
+  .quote-body {
+    font-size: 48px;
+    font-weight: 800;
+    line-height: 1.62;
+    color: #ffffff;
+    min-height: 240px;
+  }
+
+  /* Scene 3: CTA Engagement */
+  .cta-wrap {
+    position: absolute;
+    top: 520px;
+    left: 64px;
+    right: 64px;
+  }
+  .cta-card {
+    padding: 56px 48px;
+    border-radius: 38px;
+    background: linear-gradient(155deg, rgba(14, 20, 38, 0.92) 0%, rgba(9, 12, 24, 0.88) 100%);
+    border: 2.5px solid rgba(246, 196, 83, 0.65);
+    backdrop-filter: blur(24px);
+    box-shadow: 0 32px 80px rgba(0, 0, 0, 0.68), 0 0 50px rgba(246, 196, 83, 0.16);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 34px;
+  }
+  .cta-eyebrow {
+    padding: 10px 30px;
+    border-radius: 999px;
+    background: rgba(246, 196, 83, 0.18);
+    border: 1.5px solid rgba(246, 196, 83, 0.55);
+    color: #ffd46b;
+    font-size: 32px;
+    font-weight: 800;
+  }
+  .cta-question {
+    font-size: 48px;
+    font-weight: 900;
+    line-height: 1.55;
+    color: #ffffff;
+    min-height: 150px;
+  }
+  .cta-btn {
+    padding: 24px 62px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #ff1e38 0%, #b8091f 100%);
+    border: 2px solid rgba(255, 226, 148, 0.72);
+    box-shadow: 0 16px 44px rgba(255, 30, 56, 0.58);
+    font-size: 42px;
+    font-weight: 900;
+    color: #ffffff;
+    direction: ltr;
+  }
+
+  /* Broadcast Footer + Moving Ticker + Progress Bar */
+  .ticker-bar {
+    position: absolute;
+    bottom: 186px;
+    left: 0;
+    right: 0;
+    height: 54px;
+    background: rgba(200, 12, 34, 0.92);
+    border-top: 1.5px solid rgba(255, 224, 130, 0.55);
+    border-bottom: 1.5px solid rgba(255, 224, 130, 0.35);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    z-index: 22;
+  }
+  .ticker-track {
+    white-space: nowrap;
+    font-size: 26px;
+    font-weight: 800;
+    color: #ffffff;
+    will-change: transform;
+  }
+  .footer-bar {
+    position: absolute;
+    bottom: 12px;
+    left: 0;
+    right: 0;
+    height: 174px;
+    background: linear-gradient(180deg, rgba(10, 14, 26, 0.94) 0%, rgba(6, 9, 18, 0.98) 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 0 42px;
+    text-align: center;
+    z-index: 22;
+  }
+  .footer-line1 {
+    font-size: 29px;
+    font-weight: 700;
+    color: #e8ecf8;
+  }
+  .footer-line2 {
+    font-size: 38px;
+    font-weight: 900;
+    color: #f6c453;
+    direction: ltr;
+  }
+  .progress-wrap {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 12px;
+    background: #1b2136;
+    z-index: 25;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #ff1e38, #ffd46b);
+    box-shadow: 0 0 18px rgba(255, 212, 107, 0.85);
+  }
+  .flash-overlay {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle, rgba(255,255,255,0.92) 0%, rgba(255, 60, 80, 0.35) 100%);
+    opacity: 0;
+    z-index: 30;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div id="bgLayer" class="bg-layer"></div>
+  <div class="bg-grid"></div>
+  <div class="bg-glow-red"></div>
+  <div class="bg-glow-gold"></div>
+  <div class="bg-vignette"></div>
+  <canvas id="fxCanvas" width="1080" height="1920"></canvas>
+
+  <div class="top-laser"></div>
+  <div class="broadcast-header">
+    <div class="badge-pill">
+      <span id="liveDot" class="live-dot"></span>
+      <span id="badgeText"></span>
+    </div>
+    <div class="brand-chip">
+      <div class="eq-bars" id="eqBars">
+        <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
+      </div>
+      <span class="brand-handle">@shirazlastnews</span>
+    </div>
+  </div>
+
+  <!-- Scene 1: Hook -->
+  <div id="scene1" class="scene">
+    <div class="hook-wrap">
+      <div class="hook-kicker" id="hookKicker">گزارش اختصاصی آخرین خبرهای شیراز</div>
+      <div class="hook-box" id="hookBox">
+        <div class="hook-title" id="hookTitle"></div>
+        <div class="hook-underline" id="hookLine"></div>
+      </div>
+      <div class="sub-pill" id="subPill"></div>
+    </div>
+  </div>
+
+  <!-- Persistent Mini Header -->
+  <div id="miniHeader" class="mini-header"></div>
+
+  <!-- Scene 2: Breaking / Stats / Quote -->
+  <div id="scene2" class="scene"></div>
+
+  <!-- Scene 3: CTA -->
+  <div id="scene3" class="scene">
+    <div class="cta-wrap">
+      <div class="cta-card" id="ctaCard">
+        <div class="cta-eyebrow">دیدگاه شما مهم است</div>
+        <div class="cta-question" id="ctaQuestion"></div>
+        <div class="cta-btn" id="ctaBtn">@shirazlastnews</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ticker-bar">
+    <div class="ticker-track" id="tickerTrack"></div>
+  </div>
+  <div class="footer-bar">
+    <div class="footer-line1" id="footerLine1"></div>
+    <div class="footer-line2" id="footerLine2"></div>
+  </div>
+  <div class="progress-wrap"><div class="progress-fill" id="progressFill"></div></div>
+  <div class="flash-overlay" id="flashOverlay"></div>
+</div>
+
+<script>
+const DATA = __SCENE_DATA_JSON__;
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function easeOutCubic(x) { const c = clamp(x, 0, 1); return 1 - Math.pow(1 - c, 3); }
+function easeOutBack(x) {
+  const c = clamp(x, 0, 1);
+  const c1 = 1.45, c3 = c1 + 1;
+  return 1 + c3 * Math.pow(c - 1, 3) + c1 * Math.pow(c - 1, 2);
+}
+
+function escapeHtml(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function renderTypedHtml(fullStr, tStart, tEnd, t) {
+  const chars = Array.from(String(fullStr || ''));
+  if (!chars.length || t < tStart) return '';
+  if (t >= tEnd) {
+    const showTailCursor = (t - tEnd) < 0.45 && (Math.floor(t * 9) % 2 === 0);
+    return escapeHtml(fullStr) + (showTailCursor ? '<span class="cursor"></span>' : '');
+  }
+  const p = clamp((t - tStart) / Math.max(0.05, tEnd - tStart), 0, 1);
+  const count = Math.max(1, Math.floor(p * chars.length));
+  const slice = chars.slice(0, count).join('');
+  return escapeHtml(slice) + '<span class="cursor"></span>';
+}
+
+// Initialize static DOM
+const bgLayer = document.getElementById('bgLayer');
+if (DATA.photo_uri) {
+  bgLayer.style.backgroundImage = `url("${DATA.photo_uri}")`;
+} else {
+  bgLayer.style.background = 'radial-gradient(circle at 70% 25%, #241432 0%, #0d1630 48%, #050812 100%)';
+}
+document.getElementById('badgeText').textContent = DATA.badge;
+document.getElementById('subPill').textContent = DATA.subtitle;
+document.getElementById('miniHeader').textContent = DATA.hook_title;
+document.getElementById('footerLine1').textContent = DATA.footer_line1;
+document.getElementById('footerLine2').textContent = DATA.footer_line2;
+
+if (DATA.hook_title.length > 42) {
+  document.getElementById('hookTitle').style.fontSize = '62px';
+}
+
+const tickerItem = `  ●  ${DATA.badge}: ${DATA.hook_title}  ●  پوشش لحظه‌ای اخبار ایران، شیراز و استان فارس  ●  @shirazlastnews  `;
+document.getElementById('tickerTrack').textContent = tickerItem.repeat(5);
+
+// Build Scene 2 DOM based on template
+const scene2 = document.getElementById('scene2');
+const faNums = ['۰۱', '۰۲', '۰۳', '۰۴'];
+
+if (DATA.template === 'stats' && DATA.chart_items.length >= 2) {
+  let rowsHtml = DATA.chart_items.map((ci, idx) => `
+    <div class="stat-row" id="statRow${idx}">
+      <div class="stat-meta">
+        <span class="stat-label">${escapeHtml(ci.label)}</span>
+        <span class="stat-val">${escapeHtml(ci.value_text)}</span>
+      </div>
+      <div class="stat-track"><div class="stat-fill" id="statFill${idx}" style="width:0%"></div></div>
+    </div>
+  `).join('');
+  const takeawayHtml = DATA.cards.length ? `
+    <div class="news-card gold-accent" id="statsTakeaway">
+      <div class="card-num">★</div>
+      <div class="card-text" id="statsTakeawayText"></div>
+      <div class="card-sheen" id="statsSheen"></div>
+    </div>
+  ` : '';
+  scene2.innerHTML = `<div class="stats-wrap"><div class="chart-panel" id="chartPanel">${rowsHtml}</div>${takeawayHtml}</div>`;
+} else if (DATA.template === 'quote') {
+  const noteHtml = DATA.cards.length ? `
+    <div class="news-card gold-accent" id="quoteNote">
+      <div class="card-num">۰۱</div>
+      <div class="card-text" id="quoteNoteText"></div>
+      <div class="card-sheen" id="quoteSheen"></div>
+    </div>
+  ` : '';
+  scene2.innerHTML = `
+    <div class="quote-wrap">
+      <div class="quote-card" id="quoteCard">
+        <div class="quote-mark">«</div>
+        <div class="quote-speaker">${escapeHtml(DATA.quote_speaker)}</div>
+        <div class="quote-body" id="quoteBody"></div>
+      </div>
+      ${noteHtml}
+    </div>
+  `;
+} else {
+  const cardsHtml = DATA.cards.map((_, idx) => `
+    <div class="news-card ${idx % 2 === 1 ? 'gold-accent' : ''}" id="bCard${idx}">
+      <div class="card-num">${faNums[idx] || '●'}</div>
+      <div class="card-text" id="bCardText${idx}"></div>
+      <div class="card-sheen" id="bSheen${idx}"></div>
+    </div>
+  `).join('');
+  scene2.innerHTML = `<div class="cards-stack">${cardsHtml}</div>`;
+}
+
+// Deterministic floating cinematic particles
+const fxCanvas = document.getElementById('fxCanvas');
+const ctx = fxCanvas.getContext('2d');
+const particles = [];
+let seed = 1337;
+function rand() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+for (let i = 0; i < 42; i++) {
+  particles.push({
+    x: rand() * 1080,
+    y: rand() * 1920,
+    r: 1.8 + rand() * 4.2,
+    vy: 28 + rand() * 65,
+    vx: (rand() - 0.5) * 18,
+    gold: rand() > 0.35,
+    alpha: 0.16 + rand() * 0.42
+  });
+}
+
+function drawParticles(t) {
+  ctx.clearRect(0, 0, 1080, 1920);
+  for (const p of particles) {
+    const px = ((p.x + Math.sin(t * 0.9 + p.y * 0.01) * 28 + p.vx * t) % 1080 + 1080) % 1080;
+    const py = ((p.y - p.vy * t) % 1920 + 1920) % 1920;
+    const pulse = 0.65 + 0.35 * Math.sin(t * 2.8 + p.x);
+    ctx.beginPath();
+    ctx.arc(px, py, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = p.gold
+      ? `rgba(255, 212, 107, ${(p.alpha * pulse).toFixed(3)})`
+      : `rgba(255, 45, 75, ${(p.alpha * pulse).toFixed(3)})`;
+    ctx.fill();
+  }
+}
+
+const eqBars = Array.from(document.querySelectorAll('.eq-bar'));
+const scene1El = document.getElementById('scene1');
+const scene3El = document.getElementById('scene3');
+const miniHdr = document.getElementById('miniHeader');
+const hookBox = document.getElementById('hookBox');
+const hookTitleEl = document.getElementById('hookTitle');
+const hookLineEl = document.getElementById('hookLine');
+const subPillEl = document.getElementById('subPill');
+const hookKickerEl = document.getElementById('hookKicker');
+const ctaCardEl = document.getElementById('ctaCard');
+const ctaQEl = document.getElementById('ctaQuestion');
+const ctaBtnEl = document.getElementById('ctaBtn');
+const tickerEl = document.getElementById('tickerTrack');
+const progEl = document.getElementById('progressFill');
+const flashEl = document.getElementById('flashOverlay');
+const liveDot = document.getElementById('liveDot');
+
+window.setTime = function(t) {
+  const dur = DATA.duration;
+  const prog = clamp(t / dur, 0, 1);
+
+  // Progress bar + Ticker + Equalizer + Live dot
+  progEl.style.width = `${(prog * 100).toFixed(2)}%`;
+  tickerEl.style.transform = `translateX(${(t * 145).toFixed(1)}px)`;
+  liveDot.style.opacity = (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 7.5))).toFixed(2);
+  eqBars.forEach((b, i) => {
+    const h = 8 + 20 * (0.5 + 0.5 * Math.sin(t * (7 + i * 2.1) + i * 1.3));
+    b.style.height = `${h.toFixed(1)}px`;
+  });
+
+  // Background Ken Burns + Depth Blur
+  const zoom = 1.03 + 0.14 * prog;
+  const panX = Math.sin(prog * Math.PI) * 18;
+  const blurPx = t < 3.2 ? 2.5 : (t < 3.6 ? 2.5 + 11.5 * ((t - 3.2) / 0.4) : 14);
+  bgLayer.style.transform = `scale(${zoom.toFixed(4)}) translateX(${panX.toFixed(1)}px)`;
+  bgLayer.style.filter = `blur(${blurPx.toFixed(1)}px) brightness(${t < 3.3 ? 0.72 : 0.48}) contrast(1.08)`;
+
+  drawParticles(t);
+
+  // Transition Flash bursts
+  let flash = 0;
+  if (t < 0.24) flash = Math.max(flash, (1 - t / 0.24) * 0.52);
+  if (t >= 3.32 && t < 3.62) flash = Math.max(flash, Math.sin(((t - 3.32) / 0.30) * Math.PI) * 0.42);
+  if (t >= 10.72 && t < 11.02) flash = Math.max(flash, Math.sin(((t - 10.72) / 0.30) * Math.PI) * 0.46);
+  flashEl.style.opacity = flash.toFixed(3);
+
+  // Scene 1: 0.0 -> 3.45
+  if (t < 3.55) {
+    scene1El.style.display = 'block';
+    const fadeOut = t < 3.05 ? 1 : clamp((3.45 - t) / 0.40, 0, 1);
+    const pKicker = easeOutCubic(t / 0.40);
+    const pBox = easeOutBack(t / 0.55);
+    const pLine = easeOutCubic((t - 0.35) / 1.3);
+    const pSub = easeOutCubic((t - 1.92) / 0.52);
+
+    scene1El.style.opacity = fadeOut.toFixed(3);
+    hookKickerEl.style.opacity = pKicker.toFixed(3);
+    hookKickerEl.style.transform = `translateY(${((1 - pKicker) * 30).toFixed(1)}px)`;
+
+    hookBox.style.opacity = clamp(pBox, 0, 1).toFixed(3);
+    hookBox.style.transform = `translateY(${((1 - pBox) * 75).toFixed(1)}px) scale(${(0.92 + 0.08 * pBox).toFixed(4)})`;
+    hookTitleEl.innerHTML = renderTypedHtml(DATA.hook_title, 0.25, 1.85, t);
+    hookLineEl.style.width = `${(pLine * 100).toFixed(1)}%`;
+
+    subPillEl.style.opacity = pSub.toFixed(3);
+    subPillEl.style.transform = `translateY(${((1 - pSub) * 48).toFixed(1)}px)`;
+  } else {
+    scene1El.style.display = 'none';
+  }
+
+  // Persistent Mini Header: 3.4 -> 14.0
+  if (t >= 3.35) {
+    miniHdr.style.display = 'block';
+    const pHdr = easeOutCubic((t - 3.35) / 0.45);
+    miniHdr.style.opacity = pHdr.toFixed(3);
+    miniHdr.style.transform = `translateY(${((1 - pHdr) * -36).toFixed(1)}px)`;
+  } else {
+    miniHdr.style.display = 'none';
+  }
+
+  // Scene 2: 3.4 -> 10.85
+  if (t >= 3.35 && t < 10.95) {
+    scene2.style.display = 'block';
+    const fadeOut2 = t < 10.35 ? 1 : clamp((10.85 - t) / 0.50, 0, 1);
+    scene2.style.opacity = fadeOut2.toFixed(3);
+
+    if (DATA.template === 'stats' && DATA.chart_items.length >= 2) {
+      const pPanel = easeOutCubic((t - 3.45) / 0.50);
+      const cp = document.getElementById('chartPanel');
+      cp.style.opacity = pPanel.toFixed(3);
+      cp.style.transform = `translateY(${((1 - pPanel) * 55).toFixed(1)}px)`;
+
+      DATA.chart_items.forEach((ci, idx) => {
+        const pBar = easeOutCubic((t - (3.75 + idx * 0.70)) / 0.90);
+        const row = document.getElementById(`statRow${idx}`);
+        const fill = document.getElementById(`statFill${idx}`);
+        if (row && fill) {
+          row.style.opacity = clamp(pBar * 1.4, 0, 1).toFixed(3);
+          fill.style.width = `${(ci.percent * pBar).toFixed(1)}%`;
+        }
+      });
+
+      const tk = document.getElementById('statsTakeaway');
+      if (tk && DATA.cards.length) {
+        const pTk = easeOutBack((t - 7.10) / 0.55);
+        tk.style.opacity = clamp(pTk, 0, 1).toFixed(3);
+        tk.style.transform = `translateY(${((1 - pTk) * 65).toFixed(1)}px)`;
+        document.getElementById('statsTakeawayText').innerHTML = renderTypedHtml(DATA.cards[0], 7.25, 9.10, t);
+        const sh = document.getElementById('statsSheen');
+        const pSh = clamp((t - 7.45) / 0.85, 0, 1);
+        sh.style.left = `${(-260 + pSh * 1450).toFixed(0)}px`;
+      }
+    } else if (DATA.template === 'quote') {
+      const qc = document.getElementById('quoteCard');
+      const pQ = easeOutBack((t - 3.55) / 0.55);
+      qc.style.opacity = clamp(pQ, 0, 1).toFixed(3);
+      qc.style.transform = `translateY(${((1 - pQ) * 60).toFixed(1)}px) scale(${(0.95 + 0.05 * pQ).toFixed(4)})`;
+      document.getElementById('quoteBody').innerHTML = renderTypedHtml(DATA.quote_text, 3.85, 6.80, t);
+
+      const qn = document.getElementById('quoteNote');
+      if (qn && DATA.cards.length) {
+        const pN = easeOutBack((t - 7.25) / 0.55);
+        qn.style.opacity = clamp(pN, 0, 1).toFixed(3);
+        qn.style.transform = `translateX(${((1 - pN) * 140).toFixed(1)}px)`;
+        document.getElementById('quoteNoteText').innerHTML = renderTypedHtml(DATA.cards[0], 7.40, 9.15, t);
+        const sh = document.getElementById('quoteSheen');
+        const pSh = clamp((t - 7.55) / 0.85, 0, 1);
+        sh.style.left = `${(-260 + pSh * 1450).toFixed(0)}px`;
+      }
+    } else {
+      const cardStarts = [3.60, 5.65, 7.70];
+      const typeStarts = [3.75, 5.80, 7.85];
+      const typeEnds = [5.10, 7.15, 9.35];
+      DATA.cards.forEach((cTxt, idx) => {
+        const el = document.getElementById(`bCard${idx}`);
+        const tx = document.getElementById(`bCardText${idx}`);
+        const sh = document.getElementById(`bSheen${idx}`);
+        if (!el || !tx) return;
+        const pC = easeOutBack((t - cardStarts[idx]) / 0.52);
+        el.style.opacity = clamp(pC, 0, 1).toFixed(3);
+        el.style.transform = `translateX(${((1 - pC) * 180).toFixed(1)}px)`;
+        tx.innerHTML = renderTypedHtml(cTxt, typeStarts[idx], typeEnds[idx], t);
+        if (sh) {
+          const pSh = clamp((t - (cardStarts[idx] + 0.35)) / 0.85, 0, 1);
+          sh.style.left = `${(-260 + pSh * 1450).toFixed(0)}px`;
+        }
+      });
+    }
+  } else {
+    scene2.style.display = 'none';
+  }
+
+  // Scene 3: CTA (10.75 -> 14.0)
+  if (t >= 10.72) {
+    scene3El.style.display = 'block';
+    const pCta = easeOutBack((t - 10.75) / 0.58);
+    ctaCardEl.style.opacity = clamp(pCta, 0, 1).toFixed(3);
+    ctaCardEl.style.transform = `translateY(${((1 - pCta) * 90).toFixed(1)}px) scale(${(0.92 + 0.08 * pCta).toFixed(4)})`;
+    ctaQEl.innerHTML = renderTypedHtml(DATA.question, 11.00, 12.45, t);
+    const pulse = 1.0 + 0.035 * Math.sin((t - 10.75) * 6.5);
+    ctaBtnEl.style.transform = `scale(${pulse.toFixed(4)})`;
+  } else {
+    scene3El.style.display = 'none';
+  }
+};
+
+window.setTime(0);
+</script>
+</body>
+</html>"""
 
 
 def render_viral_mg_video_mp4(script, photo_url=""):
@@ -3652,211 +4614,149 @@ def render_viral_mg_video_mp4(script, photo_url=""):
     DURATION_SEC = 14
     TOTAL_FRAMES = FPS * DURATION_SEC
 
-    raw_bg, dim_bg = _build_newsroom_bg(photo_url)
-    vig_hook = _make_vignette_overlay(W, H, top_alpha=195, mid_alpha=125, bot_alpha=240)
-    vig_body = _make_vignette_overlay(W, H, top_alpha=225, mid_alpha=205, bot_alpha=245)
+    try:
+        from playwright.sync_api import sync_playwright
+    except Exception as e:
+        print("[ViralMG] Playwright is not installed:", e)
+        return None
 
     tpl = script.get("template", "breaking")
     badge_txt = strip_emojis_for_image(script.get("badge", "فوری")) or "فوری"
     hook_txt = strip_emojis_for_image(to_fa_digits(script.get("hook_title", "")))
-    sub_txt = strip_emojis_for_image(to_fa_digits(script.get("subtitle", "")))
-    cards = script.get("cards") or []
-    chart_items = script.get("chart_items") or []
-    q_speaker = strip_emojis_for_image(to_fa_digits(script.get("quote_speaker", "")))
-    q_text = strip_emojis_for_image(to_fa_digits(script.get("quote_text", "")))
-    question_txt = strip_emojis_for_image(to_fa_digits(script.get("question", "")))
+    sub_txt = strip_emojis_for_image(to_fa_digits(script.get("subtitle", ""))) or "جزئیات مهم این خبر را ببینید"
+    cards = [strip_emojis_for_image(to_fa_digits(c)) for c in (script.get("cards") or [])[:3] if str(c).strip()]
+    chart_items = []
+    for ci in (script.get("chart_items") or [])[:4]:
+        chart_items.append({
+            "label": strip_emojis_for_image(to_fa_digits(ci.get("label", ""))),
+            "value_text": strip_emojis_for_image(to_fa_digits(ci.get("value_text", ""))),
+            "percent": max(20, min(100, int(ci.get("percent", 70))))
+        })
+    q_speaker = strip_emojis_for_image(to_fa_digits(script.get("quote_speaker", ""))) or "گزارش ویژه"
+    q_text = strip_emojis_for_image(to_fa_digits(script.get("quote_text", ""))) or (cards[0] if cards else hook_txt)
+    question_txt = strip_emojis_for_image(to_fa_digits(script.get("question", ""))) or "نظر شما چیست؟ (۱: موافق | ۲: مخالف)"
 
-    badge_sp = Image.new("RGBA", (360, 88), (0, 0, 0, 0))
-    bd = ImageDraw.Draw(badge_sp)
-    bd.rounded_rectangle([0, 0, 359, 87], radius=24, fill=(225, 16, 32, 255), outline=(255, 210, 110, 170), width=2)
-    draw_luxury_text(badge_sp, 180, 44, badge_txt, 42, style="flat_white", use_display_font=False, max_width=310)
+    bot_parts = [p.strip() for p in DEFAULT_REEL_BOTTOM.split("|", 1)] if "|" in DEFAULT_REEL_BOTTOM else [DEFAULT_REEL_BOTTOM, "@shirazlastnews"]
+    footer_l1 = bot_parts[0]
+    footer_l2 = bot_parts[1] if len(bot_parts) > 1 else "@shirazlastnews"
 
-    hook_sp = Image.new("RGBA", (980, 340), (0, 0, 0, 0))
-    h_lines = wrap_persian_lines(hook_txt, max_chars_per_line=22, max_lines=3)
-    h_size = 72 if len(h_lines) <= 2 else 58
-    h_step = int(h_size * 1.45)
-    h_start = 170 - (h_step * (len(h_lines) - 1)) // 2
-    for idx, ln in enumerate(h_lines):
-        draw_luxury_text(hook_sp, 490, h_start + idx * h_step, ln, h_size, style="flat_white", use_display_font=True, max_width=920)
+    photo_uri = _fetch_photo_as_data_uri(photo_url)
+    local_font_css = _find_local_vazirmatn_data_uri()
 
-    sub_sp = _make_text_card_sprite(920, 130, sub_txt or "جزئیات مهم این خبر را ببینید", font_size=38, accent_rgb=(242, 188, 65), bg_rgba=(18, 22, 36, 220), text_style="gold", max_chars=40, max_lines=2)
+    scene_data = {
+        "duration": DURATION_SEC,
+        "template": tpl,
+        "badge": badge_txt,
+        "hook_title": hook_txt,
+        "subtitle": sub_txt,
+        "cards": cards,
+        "chart_items": chart_items,
+        "quote_speaker": q_speaker,
+        "quote_text": q_text,
+        "question": question_txt,
+        "footer_line1": footer_l1,
+        "footer_line2": footer_l2,
+        "photo_uri": photo_uri,
+    }
 
-    mini_header_sp = _make_text_card_sprite(960, 145, hook_txt, font_size=40, accent_rgb=(225, 16, 32), bg_rgba=(15, 18, 30, 232), text_style="gold", max_chars=36, max_lines=2)
+    # Build frame-accurate SFX timeline matching JS typewriter & transitions
+    boom_times = [0.05, 10.75]
+    whoosh_times = [1.92, 3.35]
+    type_windows = [(0.25, 1.85, len(hook_txt)), (11.00, 12.45, len(question_txt))]
 
-    card_sprites = [
-        _make_text_card_sprite(960, 195, c, font_size=40, accent_rgb=(225, 16, 32) if i % 2 == 0 else (242, 188, 65), bg_rgba=(14, 19, 32, 234), max_chars=36, max_lines=2)
-        for i, c in enumerate(cards[:3])
-    ]
-
-    quote_sp = Image.new("RGBA", (960, 560), (0, 0, 0, 0))
-    qd = ImageDraw.Draw(quote_sp)
-    qd.rounded_rectangle([0, 0, 959, 559], radius=28, fill=(14, 18, 30, 236), outline=(242, 188, 65, 135), width=3)
-    qd.rounded_rectangle([936, 34, 954, 526], radius=9, fill=(225, 16, 32, 255))
-    draw_luxury_text(quote_sp, 470, 92, q_speaker or "گزارش ویژه", 46, style="gold", use_display_font=True, max_width=840)
-    qd.line([(120, 148), (840, 148)], fill=(255, 255, 255, 55), width=2)
-    q_lines = wrap_persian_lines(q_text, max_chars_per_line=28, max_lines=4)
-    q_step = 76
-    q_start = 335 - (q_step * (len(q_lines) - 1)) // 2
-    for idx, ln in enumerate(q_lines):
-        draw_luxury_text(quote_sp, 470, q_start + idx * q_step, ln, 46, style="flat_white", use_display_font=False, max_width=850)
-
-    cta_sp = Image.new("RGBA", (960, 480), (0, 0, 0, 0))
-    cd = ImageDraw.Draw(cta_sp)
-    cd.rounded_rectangle([0, 0, 959, 479], radius=30, fill=(14, 18, 32, 242), outline=(242, 188, 65, 220), width=4)
-    draw_luxury_text(cta_sp, 480, 92, "نظر شما چیست؟", 54, style="gold", use_display_font=True, max_width=840)
-    q_cta_lines = wrap_persian_lines(question_txt or "دیدگاهتان را در کامنت بنویسید", max_chars_per_line=32, max_lines=2)
-    if len(q_cta_lines) == 1:
-        draw_luxury_text(cta_sp, 480, 225, q_cta_lines[0], 44, style="flat_white", use_display_font=False, max_width=860)
+    if tpl == "stats" and len(chart_items) >= 2:
+        for i in range(len(chart_items)):
+            whoosh_times.append(3.75 + i * 0.70)
+        if cards:
+            whoosh_times.append(7.10)
+            type_windows.append((7.25, 9.10, len(cards[0])))
+    elif tpl == "quote":
+        whoosh_times.append(3.55)
+        type_windows.append((3.85, 6.80, len(q_text)))
+        if cards:
+            whoosh_times.append(7.25)
+            type_windows.append((7.40, 9.15, len(cards[0])))
     else:
-        draw_luxury_text(cta_sp, 480, 195, q_cta_lines[0], 42, style="flat_white", use_display_font=False, max_width=860)
-        draw_luxury_text(cta_sp, 480, 260, q_cta_lines[1], 42, style="flat_white", use_display_font=False, max_width=860)
-    cd.rounded_rectangle([220, 345, 740, 430], radius=22, fill=(225, 16, 32, 255))
-    draw_luxury_text(cta_sp, 480, 388, "@shirazlastnews", 44, style="flat_white", use_display_font=False, max_width=460)
+        c_starts = [3.60, 5.65, 7.70]
+        t_starts = [3.75, 5.80, 7.85]
+        t_ends = [5.10, 7.15, 9.35]
+        for i, c_txt in enumerate(cards[:3]):
+            whoosh_times.append(c_starts[i])
+            type_windows.append((t_starts[i], t_ends[i], len(c_txt)))
 
-    footer_sp = Image.new("RGBA", (W, 175), (0, 0, 0, 0))
-    fd = ImageDraw.Draw(footer_sp)
-    fd.rectangle([0, 0, W, 175], fill=(10, 13, 22, 240))
-    fd.rectangle([0, 0, W, 4], fill=(242, 188, 65, 220))
-    bot_parts = [p.strip() for p in DEFAULT_REEL_BOTTOM.split("|", 1)] if "|" in DEFAULT_REEL_BOTTOM else [DEFAULT_REEL_BOTTOM]
-    if len(bot_parts) >= 2:
-        draw_luxury_text(footer_sp, 540, 56, bot_parts[0], 34, style="flat_white", use_display_font=False, max_width=980)
-        draw_luxury_text(footer_sp, 540, 118, bot_parts[1], 40, style="gold", use_display_font=False, max_width=900)
-    else:
-        draw_luxury_text(footer_sp, 540, 86, bot_parts[0], 38, style="gold", use_display_font=False, max_width=960)
-
-    chart_label_sprites = []
-    if tpl == "stats":
-        for ci in chart_items:
-            sp_lbl = Image.new("RGBA", (920, 72), (0, 0, 0, 0))
-            draw_luxury_text(sp_lbl, 710, 36, strip_emojis_for_image(to_fa_digits(ci["label"])), 36, style="flat_white", use_display_font=False, max_width=440)
-            draw_luxury_text(sp_lbl, 200, 36, strip_emojis_for_image(to_fa_digits(ci["value_text"])), 40, style="gold", use_display_font=True, max_width=380)
-            chart_label_sprites.append((sp_lbl, ci["percent"]))
+    safe_json = json.dumps(scene_data, ensure_ascii=False).replace("</", "<\\/")
+    html_code = (
+        CINEMATIC_NEWS_HTML_TEMPLATE
+        .replace("__LOCAL_FONT_CSS__", local_font_css)
+        .replace("__SCENE_DATA_JSON__", safe_json)
+    )
 
     with tempfile.TemporaryDirectory() as tmpdir:
+        html_path = os.path.join(tmpdir, "scene.html")
+        sfx_path = os.path.join(tmpdir, "sfx.wav")
         out_mp4 = os.path.join(tmpdir, "viral_mg.mp4")
-        has_audio = os.path.exists("news_bg.mp3") and os.path.getsize("news_bg.mp3") > 2000
+
+        with open(html_path, "w", encoding="utf-8") as f:
+            f.write(html_code)
+
+        _build_cinematic_sfx_wav(sfx_path, DURATION_SEC, type_windows, boom_times, whoosh_times)
+        has_bg_music = os.path.exists("news_bg.mp3") and os.path.getsize("news_bg.mp3") > 2000
 
         cmd = [
             "ffmpeg", "-y", "-loglevel", "error",
-            "-f", "rawvideo", "-vcodec", "rawvideo",
-            "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
-            "-i", "-",
+            "-f", "image2pipe", "-vcodec", "mjpeg", "-r", str(FPS), "-i", "-",
+            "-i", sfx_path,
         ]
-        if has_audio:
+        if has_bg_music:
             cmd += ["-stream_loop", "-1", "-i", "news_bg.mp3"]
-        cmd += [
-            "-c:v", "libx264", "-preset", "fast", "-crf", "23",
-            "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-        ]
-        if has_audio:
             cmd += [
-                "-map", "0:v:0", "-map", "1:a:0",
-                "-c:a", "aac", "-b:a", "128k",
-                "-af", f"afade=t=in:st=0:d=0.6,afade=t=out:st={DURATION_SEC - 1.5:.2f}:d=1.5,volume=0.85",
-                "-shortest", "-t", str(DURATION_SEC)
+                "-filter_complex",
+                f"[1:a]volume=0.95[sfx];[2:a]afade=t=in:st=0:d=0.6,afade=t=out:st={DURATION_SEC - 1.6:.2f}:d=1.6,volume=0.36[bg];[sfx][bg]amix=inputs=2:duration=first:dropout_transition=0,alimiter=limit=0.95[aout]",
+                "-map", "0:v:0", "-map", "[aout]",
             ]
         else:
-            cmd += ["-t", str(DURATION_SEC)]
-        cmd.append(out_mp4)
+            cmd += ["-map", "0:v:0", "-map", "1:a:0"]
+
+        cmd += [
+            "-c:v", "libx264", "-preset", "fast", "-crf", "21",
+            "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+            "-c:a", "aac", "-b:a", "160k",
+            "-t", str(DURATION_SEC), out_mp4
+        ]
 
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         try:
-            for f_idx in range(TOTAL_FRAMES):
-                t = f_idx / FPS
-                prog_all = f_idx / max(1, TOTAL_FRAMES - 1)
+            with sync_playwright() as p:
+                browser = p.chromium.launch(args=["--no-sandbox", "--disable-dev-shm-usage"])
+                page = browser.new_page(viewport={"width": W, "height": H}, device_scale_factor=1)
+                try:
+                    page.goto(f"file://{html_path}", wait_until="networkidle", timeout=15000)
+                except Exception:
+                    page.goto(f"file://{html_path}", wait_until="load", timeout=15000)
+                try:
+                    page.evaluate("() => document.fonts.ready")
+                except Exception:
+                    pass
 
-                src_bg = raw_bg if t < 3.4 else dim_bg
-                zoom = 1.0 + 0.13 * prog_all
-                crop_w = int(W / zoom)
-                crop_h = int(H / zoom)
-                cx = src_bg.width // 2
-                cy = src_bg.height // 2
-                left = max(0, cx - crop_w // 2)
-                top = max(0, cy - crop_h // 2)
-                frame = src_bg.crop((left, top, min(src_bg.width, left + crop_w), min(src_bg.height, top + crop_h))).resize((W, H), Image.Resampling.BILINEAR)
+                for f_idx in range(TOTAL_FRAMES):
+                    t_sec = f_idx / FPS
+                    page.evaluate("t => window.setTime(t)", t_sec)
+                    jpg_bytes = page.screenshot(type="jpeg", quality=92)
+                    proc.stdin.write(jpg_bytes)
 
-                vig = vig_hook if t < 3.4 else vig_body
-                frame.paste(vig, (0, 0), vig)
-                draw = ImageDraw.Draw(frame)
-
-                draw.rectangle([0, 0, W, 12], fill=(225, 16, 32))
-
-                badge_x = 360
-                badge_y = 130 if t < 3.4 else 95
-                _paste_with_alpha(frame, badge_sp, badge_x, badge_y, 1.0)
-
-                if t < 3.4:
-                    p_hook = _ease_out_cubic(t / 0.65)
-                    p_sub = _ease_out_cubic((t - 0.55) / 0.6)
-                    fade_out = 1.0 if t < 3.0 else max(0.0, (3.4 - t) / 0.4)
-                    _paste_with_alpha(frame, hook_sp, 50, int(680 + (1.0 - p_hook) * 140), p_hook * fade_out)
-                    draw.rectangle([280, 1055, int(280 + 520 * p_hook), 1063], fill=(242, 188, 65))
-                    _paste_with_alpha(frame, sub_sp, 80, int(1120 + (1.0 - p_sub) * 90), p_sub * fade_out)
-
-                elif t < 10.8:
-                    p_hdr = _ease_out_cubic((t - 3.4) / 0.45)
-                    fade_mid = 1.0 if t < 10.35 else max(0.0, (10.8 - t) / 0.45)
-                    _paste_with_alpha(frame, mini_header_sp, 60, int(235 - (1.0 - p_hdr) * 50), p_hdr * fade_mid)
-
-                    if tpl == "stats" and chart_label_sprites:
-                        box_top = 445
-                        row_h = 205
-                        for i, (sp_lbl, target_pct) in enumerate(chart_label_sprites):
-                            p_bar = _ease_out_cubic((t - (3.8 + i * 0.7)) / 0.95)
-                            if p_bar <= 0.01:
-                                continue
-                            ry = box_top + i * row_h
-                            _paste_with_alpha(frame, sp_lbl, 80, ry, p_bar * fade_mid)
-                            bar_y1, bar_y2 = ry + 86, ry + 132
-                            draw.rounded_rectangle([80, bar_y1, 1000, bar_y2], radius=22, fill=(32, 38, 56))
-                            fill_w = max(44, int(920 * (target_pct / 100.0) * p_bar))
-                            bar_color = (242, 188, 65) if i == 0 else (225, 28, 42)
-                            draw.rounded_rectangle([1000 - fill_w, bar_y1, 1000, bar_y2], radius=22, fill=bar_color)
-                        if card_sprites:
-                            p_take = _ease_out_cubic((t - 7.3) / 0.6)
-                            _paste_with_alpha(frame, card_sprites[0], 60, int(1360 + (1.0 - p_take) * 80), p_take * fade_mid)
-
-                    elif tpl == "quote":
-                        p_q = _ease_out_cubic((t - 3.6) / 0.65)
-                        _paste_with_alpha(frame, quote_sp, 60, int(470 + (1.0 - p_q) * 90), p_q * fade_mid)
-                        if card_sprites:
-                            p_note = _ease_out_cubic((t - 7.0) / 0.65)
-                            _paste_with_alpha(frame, card_sprites[0], 60, int(1120 + (1.0 - p_note) * 90), p_note * fade_mid)
-
-                    else:
-                        starts = [3.6, 5.6, 7.6]
-                        ys = [470, 730, 990]
-                        for i, c_sp in enumerate(card_sprites):
-                            p_c = _ease_out_cubic((t - starts[i]) / 0.6)
-                            if p_c <= 0.01:
-                                continue
-                            cx_pos = int(60 + (1.0 - p_c) * 260)
-                            _paste_with_alpha(frame, c_sp, cx_pos, ys[i], p_c * fade_mid)
-
-                else:
-                    p_cta = _ease_out_cubic((t - 10.8) / 0.55)
-                    _paste_with_alpha(frame, mini_header_sp, 60, 235, p_cta)
-                    _paste_with_alpha(frame, cta_sp, 60, int(680 + (1.0 - p_cta) * 110), p_cta)
-
-                frame.paste(footer_sp, (0, H - 175), footer_sp)
-                bar_w = int(W * prog_all)
-                draw.rectangle([0, H - 12, W, H], fill=(38, 42, 58))
-                if bar_w > 0:
-                    draw.rectangle([0, H - 12, bar_w, H], fill=(242, 188, 65))
-
-                proc.stdin.write(frame.tobytes())
+                browser.close()
 
             proc.stdin.close()
             err_msg = proc.stderr.read().decode("utf-8", errors="ignore")
-            proc.wait(timeout=90)
+            proc.wait(timeout=120)
             if proc.returncode != 0:
-                print("[ViralMG] FFmpeg error:", err_msg[:300])
+                print("[ViralMG] FFmpeg error:", err_msg[:350])
                 return None
-            if os.path.exists(out_mp4) and os.path.getsize(out_mp4) > 20000:
+            if os.path.exists(out_mp4) and os.path.getsize(out_mp4) > 25000:
                 with open(out_mp4, "rb") as f:
                     return f.read()
         except Exception as e:
-            print("[ViralMG] Render error:", e)
+            print("[ViralMG] Cinematic render error:", e)
             try:
                 proc.kill()
             except Exception:
