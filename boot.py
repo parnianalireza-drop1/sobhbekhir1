@@ -1,4 +1,5 @@
 import os
+import hashlib
 import io
 import re
 import gc
@@ -65,7 +66,8 @@ BOT_MENU_KEYBOARD = json.dumps({
     "keyboard": [
         [{"text": "🌞 صبح بخیر"}, {"text": "⛅ وضعیت هوا"}],
         [{"text": "⚽ نتایج زنده"}, {"text": "🎬 ریلزساز و قاب ویدیو"}],
-        [{"text": "📸 رصد پیج اینستاگرام"}, {"text": "⚙ تنظیمات ربات"}]
+        [{"text": "📸 رصد پیج اینستاگرام"}, {"text": "⚙ تنظیمات ربات"}],
+        [{"text": "🔥 موشن‌گرافیک وایرال"}]
     ],
     "resize_keyboard": True,
     "is_persistent": True
@@ -3229,8 +3231,665 @@ def handle_user_request(chat_id, text, state, reply_to_msg_id=None, tg_file_id=N
     elif "تنظیمات" in t or t == "/settings":
         send_settings_menu(chat_id, state)
 
+    elif "موشن‌گرافیک وایرال" in t or "موشن گرافیک وایرال" in t or t == "/viralmg":
+        CACHE.setdefault("awaiting_custom_mg", {}).pop(str(chat_id), None)
+        send_menu_keyboard(chat_id, "🔎 در حال اسکن ۸ کانال خبری و استخراج پربازدیدترین سوژه‌ها...")
+        send_viral_mg_selector(chat_id)
+
+    elif CACHE.get("awaiting_custom_mg", {}).pop(str(chat_id), False):
+        produce_and_send_viral_mg(chat_id, t, source_fa="")
+
     else:
         send_menu_keyboard(chat_id, "👇 لطفا یکی از کلیدهای منوی پایین صفحه را انتخاب کنید:")
+        
+# =====================================================================
+# 8-D. Viral News Hunter & Motion Graphics Engine (7th Button)
+# =====================================================================
+VIRAL_NEWS_CHANNELS = [
+    ("akharinkhabar", "آخرین خبر", False),
+    ("akhbarefori", "خبرفوری", False),
+    ("chandsanieh", "چند ثانیه", False),
+    ("ecoiran_webtv", "اکوایران", False),
+    ("eghtesadonline", "اقتصاد آنلاین", False),
+    ("farsna", "خبرگزاری فارس", False),
+    ("Tasnimnews", "خبرگزاری تسنیم", False),
+    ("Shiraz_Fouri", "شیراز فوری", True),
+]
+
+VIRAL_AD_KEYWORDS = (
+    "تبلیغ", "تبلیغات", "کد تخفیف", "تخفیف ویژه", "ثبت‌نام کنید", "ثبت نام کنید",
+    "لینک خرید", "خرید آنلاین", "فروش ویژه", "خرید اقساطی", "مشاوره رایگان",
+    "قرعه‌کشی", "قرعه کشی", "جایزه نقدی", "تور لحظه آخری", "اخذ اقامت",
+    "پکیج آموزشی", "فالو کنید", "عضویت در کانال", "#تبلیغ", "تلفن سفارش",
+    "سفارش دهید", "همین حالا ثبت"
+)
+
+VIRAL_MG_SYSTEM_PROMPT = """تو سردبیر ارشد و کارگردان هنری رسانه خبری معتبر @shirazlastnews در اینستاگرام هستی.
+خبر زیر را تحلیل کن و خروجی را فقط و فقط به صورت یک آبجکت JSON معتبر با ساختار دقیق زیر برگردان (بدون هیچ توضیح اضافه یا مارک‌داون):
+{
+  "template": "breaking یا stats یا quote",
+  "badge": "فوری یا مهم یا خبر شیراز یا ورزشی یا گزارش",
+  "hook_title": "تیتر کوبنده ۴ تا ۸ کلمه‌ای برای قلاب ۳ ثانیه اول (بدون ایموجی و کلیک‌بیت زرد)",
+  "subtitle": "زیرتیتر توضیحی کوتاه ۶ تا ۱۱ کلمه‌ای (بدون ایموجی)",
+  "cards": ["نکته کلیدی اول حداکثر ۱۰ کلمه", "نکته کلیدی دوم حداکثر ۱۰ کلمه", "نکته کلیدی سوم حداکثر ۱۰ کلمه"],
+  "chart_items": [{"label": "عنوان کوتاه", "value_text": "عدد یا مقدار", "percent": 80}],
+  "quote_speaker": "نام فرد یا نهاد (در صورت وجود)",
+  "quote_text": "نقل قول یا جمله کلیدی کوبنده حداکثر ۱۶ کلمه",
+  "question": "سؤال بسیار کوتاه ۲ ثانیه‌ای برای کامنت (مثل: موافقید؟ ۱: بله | ۲: خیر)",
+  "caption": "کپشن کامل ۶ بخشی آماده انتشار اینستاگرام"
+}
+
+قوانین انتخاب قالب (template):
+- اگر خبر شامل عدد، درصد، قیمت، تورم، مقایسه مالی یا آمار مهم است: "stats" (حتماً ۲ تا ۴ مورد واقعی در chart_items بگذار با percent عددی بین ۲۵ تا ۱۰۰).
+- اگر خبر محوریت نقل‌قول رسمی، هشدار، بیانیه سیاسی/نظامی یا صحبت مهم یک چهره دارد: "quote".
+- در سایر اخبار فوری، حوادث و شهری شیراز: "breaking".
+
+قوانین فیلد badge (دقیقاً یکی از ۵ عبارت بدون ایموجی):
+- اخبار فوری، نظامی/امنیتی یا حوادث مهم: فوری
+- اخبار اقتصادی، معیشتی یا تصمیمات مهم: مهم
+- اخبار شهری شیراز و استان فارس: خبر شیراز
+- اخبار ورزشی: ورزشی
+- سایر اخبار اجتماعی و عمومی: گزارش
+
+قوانین دقیق فیلد caption (فقط متن آماده انتشار، بدون ستاره ** و مارک‌داون):
+ابتدا تشخیص بده خبر واقعاً مربوط به شهر شیراز یا استان فارس است («محلی») یا خیر («سراسری»). عباراتی مثل «خلیج فارس»، «خبرگزاری فارس»، «خبرگزاری مهر» یا «زبان فارسی» نشانه محلی بودن نیستند.
+ساختار ۶ بخشی کپشن:
+۱. خط اول: دقیقاً به شکل «⭕ [badge] | [تیتر دقیق حداکثر ۱۲ کلمه]» (بدون کلیک‌بیت).
+۲. بدنه خبر (با یک خط فاصله زیر تیتر): خلاصه دقیق و رسمی در ۲ تا ۳ خط کوتاه، بدون ایموجی تکراری ✅.
+۳. خط تعاملی (با یک خط فاصله زیر بدنه): با 💬 شروع شود و یک سؤال کوتاه ۲ ثانیه‌ای (مثل ۱: بله | ۲: خیر) بپرسد. هرگز برای اخبار نظامی، سیاسی، اقتصادی یا ورزشی سؤال «مقصر کیه؟» نپرس.
+۴. دعوت به فالو (با یک خط فاصله زیر سؤال):
+- اگر محلی (شیراز و فارس) بود دقیقاً این دو خط:
+🔔 پوشش لحظه‌ای اخبار شیراز و استان فارس در استوری‌ها و ریلزها
+📲 برای پیگیری ادامه خبر فالو کنید: @shirazlastnews
+- اگر سراسری یا بین‌المللی بود دقیقاً این دو خط:
+🔥 فوری‌ترین ویدیوهای خبری ایران در ریلزها + پوشش لحظه‌ای شیراز در استوری‌ها
+📲 برای پیگیری ادامه خبر فالو کنید: @shirazlastnews
+۵. منبع (با یک خط فاصله زیر دعوت به فالو): «📌 منبع: [نام منبع]» (اگر منبعی نبود این خط را حذف کن).
+۶. هشتگ‌ها (دقیقاً خط زیر منبع): دقیقاً ۵ هشتگ فارسی مرتبط در یک خط. اگر محلی است ۲ هشتگ اول حتماً #شیراز و #استان_فارس باشند. از #اکسپلور #وایرال #explore #viral استفاده نکن. #حوادث فقط برای دسته حوادث باشد."""
+
+
+def _parse_tg_views(view_str):
+    s = (view_str or "").strip().upper().replace(",", "")
+    if not s:
+        return 0
+    try:
+        if s.endswith("M"):
+            return int(float(s[:-1]) * 1_000_000)
+        if s.endswith("K"):
+            return int(float(s[:-1]) * 1_000)
+        return int(float(s))
+    except Exception:
+        return 0
+
+
+def _format_views_fa(views):
+    if views >= 1_000_000:
+        return f"{to_fa_digits(f'{views / 1_000_000:.1f}')}M"
+    if views >= 1_000:
+        return f"{to_fa_digits(f'{views / 1_000:.1f}')}K"
+    return to_fa_digits(views)
+
+
+def _clean_tg_html_text(raw_html):
+    import html as _html
+    txt = re.sub(r'<br\s*/?>', '\n', raw_html or "", flags=re.IGNORECASE)
+    txt = re.sub(r'<[^>]+>', ' ', txt)
+    txt = _html.unescape(txt)
+    txt = re.sub(r'@[A-Za-z0-9_]{3,}', '', txt)
+    txt = re.sub(r'https?://\S+', '', txt)
+    txt = re.sub(r'[ \t]+', ' ', txt)
+    txt = re.sub(r'\n{3,}', '\n\n', txt)
+    return txt.strip()
+
+
+def _text_token_set(text):
+    words = re.findall(r'[\u0600-\u06FF0-9۰-۹]{3,}', (text or ""))
+    stop = {"است", "شود", "برای", "این", "های", "کرد", "شدن", "دارد", "باید", "گفت", "می‌شود", "میشود", "خبر", "فوری"}
+    return set(w for w in words if w not in stop)
+
+
+def fetch_viral_news_candidates(limit=6):
+    from datetime import datetime as _dt, timezone as _tz
+    now_utc = _dt.now(_tz.utc)
+    raw_items = []
+
+    for username, source_fa, is_local in VIRAL_NEWS_CHANNELS:
+        try:
+            url = f"https://t.me/s/{username}"
+            if "http_get_stealth" in globals():
+                r = http_get_stealth(url, timeout=12)
+            else:
+                r = requests.get(url, headers=HEADERS, timeout=12)
+            if r.status_code != 200:
+                continue
+            html_doc = r.text
+            blocks = html_doc.split('class="tgme_widget_message_wrap')
+            for blk in blocks[1:]:
+                if "tgme_widget_message_sponsored" in blk:
+                    continue
+                post_m = re.search(r'data-post="([^"]+)"', blk)
+                txt_m = re.search(r'class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', blk, flags=re.DOTALL)
+                if not post_m or not txt_m:
+                    continue
+                clean_txt = _clean_tg_html_text(txt_m.group(1))
+                if len(clean_txt) < 48:
+                    continue
+                if any(ad in clean_txt for ad in VIRAL_AD_KEYWORDS):
+                    continue
+
+                views_m = re.search(r'class="tgme_widget_message_views">([^<]+)<', blk)
+                views = _parse_tg_views(views_m.group(1)) if views_m else 0
+
+                time_m = re.search(r'<time[^>]+datetime="([^"]+)"', blk)
+                age_hours = 24.0
+                if time_m:
+                    try:
+                        dt_post = _dt.fromisoformat(time_m.group(1).replace("Z", "+00:00"))
+                        age_hours = max(0.25, (now_utc - dt_post).total_seconds() / 3600.0)
+                    except Exception:
+                        pass
+                if age_hours > 36.0:
+                    continue
+
+                photo_m = re.search(r"tgme_widget_message_photo_wrap[^>]+background-image:url\('([^']+)'\)", blk)
+                photo_url = photo_m.group(1) if photo_m else ""
+
+                velocity = views / max(age_hours, 0.7)
+                if is_local:
+                    velocity *= 3.2
+                if photo_url:
+                    velocity *= 1.18
+                if re.search(r'[0-9۰-۹]{2,}|درصد|میلیون|میلیارد|تومان|دلار|طلا', clean_txt):
+                    velocity *= 1.15
+
+                first_line = next((ln.strip() for ln in clean_txt.splitlines() if len(ln.strip()) >= 12), clean_txt[:80])
+                short_title = re.sub(r'^[🔴⭕⚡🚨📌🔹🔸▪️▫️✅🔥🔔\s\|]+', '', first_line)[:72]
+                has_stats = bool(re.search(r'[0-9۰-۹]{2,}|درصد|میلیون|میلیارد|تومان|دلار|طلا|قیمت', clean_txt))
+
+                raw_items.append({
+                    "id": hashlib.md5(post_m.group(1).encode()).hexdigest()[:10],
+                    "post_ref": post_m.group(1),
+                    "source_fa": source_fa,
+                    "is_local": is_local,
+                    "text": clean_txt[:2200],
+                    "short_title": short_title,
+                    "views": views,
+                    "age_hours": round(age_hours, 1),
+                    "score": velocity,
+                    "photo_url": photo_url,
+                    "has_stats": has_stats,
+                    "tokens": _text_token_set(clean_txt[:350]),
+                })
+        except Exception as e:
+            print(f"[ViralMG] Channel {username} error:", e)
+
+    raw_items.sort(key=lambda x: x["score"], reverse=True)
+
+    selected = []
+    for item in raw_items:
+        dup = False
+        for chosen in selected:
+            inter = len(item["tokens"] & chosen["tokens"])
+            denom = max(1, min(len(item["tokens"]), len(chosen["tokens"])))
+            if inter / denom >= 0.45:
+                dup = True
+                break
+        if not dup:
+            selected.append(item)
+        if len(selected) >= limit:
+            break
+
+    cache_map = CACHE.setdefault("viral_mg_items", {})
+    for it in selected:
+        cache_map[it["id"]] = it
+    return selected
+
+
+def send_viral_mg_selector(chat_id, message_id=None):
+    items = fetch_viral_news_candidates(limit=6)
+    if not items:
+        msg = "⚠ در حال حاضر خبری از کانال‌های هدف دریافت نشد. چند لحظه بعد دوباره امتحان کنید."
+        kb = [
+            [{"text": "✍️ ساخت موشن‌گرافیک با متن دلخواه", "callback_data": "viral_mg_custom"}],
+            [{"text": "🔄 اسکن مجدد کانال‌ها", "callback_data": "viral_mg_scan"}]
+        ]
+    else:
+        lines = ["🔥 **پربازدیدترین سوژه‌های خبری (آماده ساخت موشن‌گرافیک)**\n"]
+        kb = []
+        for idx, it in enumerate(items, 1):
+            tpl_ic = "📊" if it["has_stats"] else ("📍" if it["is_local"] else "⚡")
+            v_txt = _format_views_fa(it["views"])
+            lines.append(f"{to_fa_digits(idx)}. {tpl_ic} {it['short_title']}\n   👁 {v_txt} بازدید | منبع: {it['source_fa']}")
+            btn_lbl = f"{to_fa_digits(idx)} {tpl_ic} {it['short_title'][:28]}… ({v_txt})"
+            kb.append([{"text": btn_lbl, "callback_data": f"mk_vmg_{it['id']}"}])
+        lines.append("\n👇 روی هر سوژه کلیک کنید تا موشن‌گرافیک اختصاصی + کپشن ۶ بخشی ساخته شود:")
+        kb.append([{"text": "✍️ ساخت موشن‌گرافیک با متن دلخواه", "callback_data": "viral_mg_custom"}])
+        kb.append([{"text": "🔄 اسکن مجدد کانال‌ها", "callback_data": "viral_mg_scan"}])
+        msg = "\n".join(lines)
+
+    markup = json.dumps({"inline_keyboard": kb})
+    try:
+        if message_id:
+            r = requests.post(
+                f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/editMessageText",
+                data={"chat_id": chat_id, "message_id": message_id, "text": msg, "reply_markup": markup},
+                timeout=12
+            )
+            if r.status_code == 200:
+                return
+        requests.post(
+            f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage",
+            data={"chat_id": chat_id, "text": msg, "reply_markup": markup},
+            timeout=12
+        )
+    except Exception as e:
+        print("[ViralMG] Send selector error:", e)
+
+
+def generate_viral_mg_script(news_text, source_fa=""):
+    clean_input = (news_text or "").strip()
+    if not GEMINI_API_KEY or len(clean_input) < 10:
+        return None
+
+    user_content = f"منبع خبر: {source_fa or 'نامشخص'}\n\nمتن خبر:\n{clean_input[:3200]}"
+    payload = {
+        "systemInstruction": {"parts": [{"text": VIRAL_MG_SYSTEM_PROMPT}]},
+        "contents": [{"role": "user", "parts": [{"text": user_content}]}],
+        "generationConfig": {
+            "temperature": 0.4,
+            "responseMimeType": "application/json"
+        }
+    }
+
+    for model_name in _get_modern_gemini_candidates():
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={GEMINI_API_KEY}"
+            r = requests.post(url, json=payload, timeout=35)
+            if r.status_code in (400, 404):
+                continue
+            if r.status_code != 200:
+                print(f"[ViralMG Gemini] {model_name} HTTP {r.status_code}")
+                continue
+            cands = r.json().get("candidates") or []
+            if not cands:
+                continue
+            raw_out = "".join(p.get("text", "") for p in cands[0].get("content", {}).get("parts", [])).strip()
+            raw_out = re.sub(r'^```(?:json)?\s*|\s*```$', '', raw_out, flags=re.DOTALL).strip()
+            parsed = json.loads(raw_out)
+
+            tpl = str(parsed.get("template", "breaking") or "breaking").strip().lower()
+            if tpl not in ("breaking", "stats", "quote"):
+                tpl = "breaking"
+
+            cards = [str(c).replace("**", "").strip() for c in (parsed.get("cards") or []) if str(c).strip()][:3]
+            if not cards:
+                cards = [str(parsed.get("subtitle", "") or clean_input[:70]).strip()]
+
+            chart_items = []
+            for ci in (parsed.get("chart_items") or [])[:4]:
+                if isinstance(ci, dict) and ci.get("label"):
+                    try:
+                        pct = int(float(ci.get("percent", 70)))
+                    except Exception:
+                        pct = 70
+                    chart_items.append({
+                        "label": str(ci.get("label", "")).strip()[:28],
+                        "value_text": str(ci.get("value_text", "")).strip()[:22],
+                        "percent": max(20, min(100, pct))
+                    })
+            if tpl == "stats" and len(chart_items) < 2:
+                tpl = "breaking"
+
+            GEMINI_ACTIVE_MODEL["name"] = model_name
+            return {
+                "template": tpl,
+                "badge": str(parsed.get("badge", "فوری") or "فوری").replace("⭕", "").strip(),
+                "hook_title": str(parsed.get("hook_title", "") or clean_input[:55]).replace("**", "").strip(),
+                "subtitle": str(parsed.get("subtitle", "") or "").replace("**", "").strip(),
+                "cards": cards,
+                "chart_items": chart_items,
+                "quote_speaker": str(parsed.get("quote_speaker", "") or source_fa or "گزارش ویژه").strip(),
+                "quote_text": str(parsed.get("quote_text", "") or cards[0]).replace("**", "").strip(),
+                "question": str(parsed.get("question", "نظر شما چیست؟ (۱: موافق | ۲: مخالف)")).replace("💬", "").strip(),
+                "caption": str(parsed.get("caption", "") or "").replace("**", "").strip(),
+            }
+        except Exception as e:
+            print(f"[ViralMG Gemini] {model_name} error:", e)
+    return None
+
+
+def _ease_out_cubic(x):
+    x = max(0.0, min(1.0, float(x)))
+    return 1.0 - (1.0 - x) ** 3
+
+
+def _build_newsroom_bg(photo_url=""):
+    from PIL import ImageFilter
+    W, H = 1080, 1920
+    raw_bg = None
+    if photo_url:
+        try:
+            r = requests.get(photo_url, headers=HEADERS, timeout=12)
+            if r.status_code == 200 and len(r.content) > 4000:
+                from io import BytesIO
+                im = Image.open(BytesIO(r.content)).convert("RGB")
+                scale = max((W * 1.16) / im.width, (H * 1.16) / im.height)
+                nw, nh = int(im.width * scale), int(im.height * scale)
+                im = im.resize((nw, nh), Image.Resampling.LANCZOS)
+                raw_bg = im
+        except Exception:
+            raw_bg = None
+
+    if raw_bg is None:
+        nw, nh = int(W * 1.16), int(H * 1.16)
+        raw_bg = Image.new("RGB", (nw, nh), (10, 14, 28))
+        d = ImageDraw.Draw(raw_bg)
+        for y in range(0, nh, 4):
+            ratio = y / nh
+            r_c = int(12 + 34 * (1.0 - abs(ratio - 0.35) * 1.6 if abs(ratio - 0.35) < 0.6 else 0))
+            g_c = int(15 + 10 * (1.0 - ratio))
+            b_c = int(32 + 24 * (1.0 - ratio))
+            d.rectangle([0, y, nw, y + 4], fill=(max(8, r_c), max(10, g_c), max(18, b_c)))
+        for x in range(0, nw, 90):
+            d.line([(x, 0), (x, nh)], fill=(25, 34, 58), width=1)
+        for y in range(0, nh, 90):
+            d.line([(0, y), (nw, y)], fill=(25, 34, 58), width=1)
+        raw_bg = raw_bg.filter(ImageFilter.GaussianBlur(radius=1.5))
+
+    dim_bg = raw_bg.filter(ImageFilter.GaussianBlur(radius=12))
+    return raw_bg, dim_bg
+
+
+def _make_vignette_overlay(W, H, top_alpha=185, mid_alpha=145, bot_alpha=235):
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+    for y in range(0, H, 6):
+        r = y / H
+        if r < 0.35:
+            a = int(top_alpha - (top_alpha - mid_alpha) * (r / 0.35))
+        elif r < 0.72:
+            a = int(mid_alpha + (bot_alpha - mid_alpha) * ((r - 0.35) / 0.37) * 0.55)
+        else:
+            a = int(mid_alpha + (bot_alpha - mid_alpha) * (0.55 + 0.45 * ((r - 0.72) / 0.28)))
+        d.rectangle([0, y, W, y + 6], fill=(8, 11, 20, min(248, max(0, a))))
+    return ov
+
+
+def _make_text_card_sprite(width, height, text, font_size=40, accent_rgb=(225, 24, 38), bg_rgba=(14, 18, 30, 228), text_style="flat_white", max_chars=36, max_lines=2):
+    sp = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    d = ImageDraw.Draw(sp)
+    d.rounded_rectangle([0, 0, width - 1, height - 1], radius=24, fill=bg_rgba, outline=(255, 255, 255, 42), width=2)
+    d.rounded_rectangle([width - 18, 14, width - 4, height - 14], radius=7, fill=(*accent_rgb, 255))
+
+    clean = strip_emojis_for_image(to_fa_digits(text))
+    lines = wrap_persian_lines(clean, max_chars_per_line=max_chars, max_lines=max_lines)
+    if len(lines) == 1:
+        draw_luxury_text(sp, (width - 20) // 2, height // 2, lines[0], font_size, style=text_style, use_display_font=False, max_width=width - 80)
+    else:
+        step = int(font_size * 1.48)
+        start_y = (height // 2) - (step * (len(lines) - 1)) // 2
+        for idx, ln in enumerate(lines):
+            draw_luxury_text(sp, (width - 20) // 2, start_y + idx * step, ln, max(30, font_size - 4), style=text_style, use_display_font=False, max_width=width - 80)
+    return sp
+
+
+def _paste_with_alpha(base_rgb, sprite_rgba, x, y, alpha_mult=1.0):
+    if alpha_mult <= 0.02:
+        return
+    if alpha_mult >= 0.99:
+        base_rgb.paste(sprite_rgba, (int(x), int(y)), sprite_rgba)
+        return
+    sp = sprite_rgba.copy()
+    r, g, b, a = sp.split()
+    a = a.point(lambda p: int(p * alpha_mult))
+    sp = Image.merge("RGBA", (r, g, b, a))
+    base_rgb.paste(sp, (int(x), int(y)), sp)
+
+
+def render_viral_mg_video_mp4(script, photo_url=""):
+    W, H = 1080, 1920
+    FPS = 24
+    DURATION_SEC = 14
+    TOTAL_FRAMES = FPS * DURATION_SEC
+
+    raw_bg, dim_bg = _build_newsroom_bg(photo_url)
+    vig_hook = _make_vignette_overlay(W, H, top_alpha=195, mid_alpha=125, bot_alpha=240)
+    vig_body = _make_vignette_overlay(W, H, top_alpha=225, mid_alpha=205, bot_alpha=245)
+
+    tpl = script.get("template", "breaking")
+    badge_txt = strip_emojis_for_image(script.get("badge", "فوری")) or "فوری"
+    hook_txt = strip_emojis_for_image(to_fa_digits(script.get("hook_title", "")))
+    sub_txt = strip_emojis_for_image(to_fa_digits(script.get("subtitle", "")))
+    cards = script.get("cards") or []
+    chart_items = script.get("chart_items") or []
+    q_speaker = strip_emojis_for_image(to_fa_digits(script.get("quote_speaker", "")))
+    q_text = strip_emojis_for_image(to_fa_digits(script.get("quote_text", "")))
+    question_txt = strip_emojis_for_image(to_fa_digits(script.get("question", "")))
+
+    badge_sp = Image.new("RGBA", (360, 88), (0, 0, 0, 0))
+    bd = ImageDraw.Draw(badge_sp)
+    bd.rounded_rectangle([0, 0, 359, 87], radius=24, fill=(225, 16, 32, 255), outline=(255, 210, 110, 170), width=2)
+    draw_luxury_text(badge_sp, 180, 44, badge_txt, 42, style="flat_white", use_display_font=False, max_width=310)
+
+    hook_sp = Image.new("RGBA", (980, 340), (0, 0, 0, 0))
+    h_lines = wrap_persian_lines(hook_txt, max_chars_per_line=22, max_lines=3)
+    h_size = 72 if len(h_lines) <= 2 else 58
+    h_step = int(h_size * 1.45)
+    h_start = 170 - (h_step * (len(h_lines) - 1)) // 2
+    for idx, ln in enumerate(h_lines):
+        draw_luxury_text(hook_sp, 490, h_start + idx * h_step, ln, h_size, style="flat_white", use_display_font=True, max_width=920)
+
+    sub_sp = _make_text_card_sprite(920, 130, sub_txt or "جزئیات مهم این خبر را ببینید", font_size=38, accent_rgb=(242, 188, 65), bg_rgba=(18, 22, 36, 220), text_style="gold", max_chars=40, max_lines=2)
+
+    mini_header_sp = _make_text_card_sprite(960, 145, hook_txt, font_size=40, accent_rgb=(225, 16, 32), bg_rgba=(15, 18, 30, 232), text_style="gold", max_chars=36, max_lines=2)
+
+    card_sprites = [
+        _make_text_card_sprite(960, 195, c, font_size=40, accent_rgb=(225, 16, 32) if i % 2 == 0 else (242, 188, 65), bg_rgba=(14, 19, 32, 234), max_chars=36, max_lines=2)
+        for i, c in enumerate(cards[:3])
+    ]
+
+    quote_sp = Image.new("RGBA", (960, 560), (0, 0, 0, 0))
+    qd = ImageDraw.Draw(quote_sp)
+    qd.rounded_rectangle([0, 0, 959, 559], radius=28, fill=(14, 18, 30, 236), outline=(242, 188, 65, 135), width=3)
+    qd.rounded_rectangle([936, 34, 954, 526], radius=9, fill=(225, 16, 32, 255))
+    draw_luxury_text(quote_sp, 470, 92, q_speaker or "گزارش ویژه", 46, style="gold", use_display_font=True, max_width=840)
+    qd.line([(120, 148), (840, 148)], fill=(255, 255, 255, 55), width=2)
+    q_lines = wrap_persian_lines(q_text, max_chars_per_line=28, max_lines=4)
+    q_step = 76
+    q_start = 335 - (q_step * (len(q_lines) - 1)) // 2
+    for idx, ln in enumerate(q_lines):
+        draw_luxury_text(quote_sp, 470, q_start + idx * q_step, ln, 46, style="flat_white", use_display_font=False, max_width=850)
+
+    cta_sp = Image.new("RGBA", (960, 480), (0, 0, 0, 0))
+    cd = ImageDraw.Draw(cta_sp)
+    cd.rounded_rectangle([0, 0, 959, 479], radius=30, fill=(14, 18, 32, 242), outline=(242, 188, 65, 220), width=4)
+    draw_luxury_text(cta_sp, 480, 92, "نظر شما چیست؟", 54, style="gold", use_display_font=True, max_width=840)
+    q_cta_lines = wrap_persian_lines(question_txt or "دیدگاهتان را در کامنت بنویسید", max_chars_per_line=32, max_lines=2)
+    if len(q_cta_lines) == 1:
+        draw_luxury_text(cta_sp, 480, 225, q_cta_lines[0], 44, style="flat_white", use_display_font=False, max_width=860)
+    else:
+        draw_luxury_text(cta_sp, 480, 195, q_cta_lines[0], 42, style="flat_white", use_display_font=False, max_width=860)
+        draw_luxury_text(cta_sp, 480, 260, q_cta_lines[1], 42, style="flat_white", use_display_font=False, max_width=860)
+    cd.rounded_rectangle([220, 345, 740, 430], radius=22, fill=(225, 16, 32, 255))
+    draw_luxury_text(cta_sp, 480, 388, "@shirazlastnews", 44, style="flat_white", use_display_font=False, max_width=460)
+
+    footer_sp = Image.new("RGBA", (W, 175), (0, 0, 0, 0))
+    fd = ImageDraw.Draw(footer_sp)
+    fd.rectangle([0, 0, W, 175], fill=(10, 13, 22, 240))
+    fd.rectangle([0, 0, W, 4], fill=(242, 188, 65, 220))
+    bot_parts = [p.strip() for p in DEFAULT_REEL_BOTTOM.split("|", 1)] if "|" in DEFAULT_REEL_BOTTOM else [DEFAULT_REEL_BOTTOM]
+    if len(bot_parts) >= 2:
+        draw_luxury_text(footer_sp, 540, 56, bot_parts[0], 34, style="flat_white", use_display_font=False, max_width=980)
+        draw_luxury_text(footer_sp, 540, 118, bot_parts[1], 40, style="gold", use_display_font=False, max_width=900)
+    else:
+        draw_luxury_text(footer_sp, 540, 86, bot_parts[0], 38, style="gold", use_display_font=False, max_width=960)
+
+    chart_label_sprites = []
+    if tpl == "stats":
+        for ci in chart_items:
+            sp_lbl = Image.new("RGBA", (920, 72), (0, 0, 0, 0))
+            draw_luxury_text(sp_lbl, 710, 36, strip_emojis_for_image(to_fa_digits(ci["label"])), 36, style="flat_white", use_display_font=False, max_width=440)
+            draw_luxury_text(sp_lbl, 200, 36, strip_emojis_for_image(to_fa_digits(ci["value_text"])), 40, style="gold", use_display_font=True, max_width=380)
+            chart_label_sprites.append((sp_lbl, ci["percent"]))
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        out_mp4 = os.path.join(tmpdir, "viral_mg.mp4")
+        has_audio = os.path.exists("news_bg.mp3") and os.path.getsize("news_bg.mp3") > 2000
+
+        cmd = [
+            "ffmpeg", "-y", "-loglevel", "error",
+            "-f", "rawvideo", "-vcodec", "rawvideo",
+            "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
+            "-i", "-",
+        ]
+        if has_audio:
+            cmd += ["-stream_loop", "-1", "-i", "news_bg.mp3"]
+        cmd += [
+            "-c:v", "libx264", "-preset", "fast", "-crf", "23",
+            "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+        ]
+        if has_audio:
+            cmd += [
+                "-map", "0:v:0", "-map", "1:a:0",
+                "-c:a", "aac", "-b:a", "128k",
+                "-af", f"afade=t=in:st=0:d=0.6,afade=t=out:st={DURATION_SEC - 1.5:.2f}:d=1.5,volume=0.85",
+                "-shortest", "-t", str(DURATION_SEC)
+            ]
+        else:
+            cmd += ["-t", str(DURATION_SEC)]
+        cmd.append(out_mp4)
+
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        try:
+            for f_idx in range(TOTAL_FRAMES):
+                t = f_idx / FPS
+                prog_all = f_idx / max(1, TOTAL_FRAMES - 1)
+
+                src_bg = raw_bg if t < 3.4 else dim_bg
+                zoom = 1.0 + 0.13 * prog_all
+                crop_w = int(W / zoom)
+                crop_h = int(H / zoom)
+                cx = src_bg.width // 2
+                cy = src_bg.height // 2
+                left = max(0, cx - crop_w // 2)
+                top = max(0, cy - crop_h // 2)
+                frame = src_bg.crop((left, top, min(src_bg.width, left + crop_w), min(src_bg.height, top + crop_h))).resize((W, H), Image.Resampling.BILINEAR)
+
+                vig = vig_hook if t < 3.4 else vig_body
+                frame.paste(vig, (0, 0), vig)
+                draw = ImageDraw.Draw(frame)
+
+                draw.rectangle([0, 0, W, 12], fill=(225, 16, 32))
+
+                badge_x = 360
+                badge_y = 130 if t < 3.4 else 95
+                _paste_with_alpha(frame, badge_sp, badge_x, badge_y, 1.0)
+
+                if t < 3.4:
+                    p_hook = _ease_out_cubic(t / 0.65)
+                    p_sub = _ease_out_cubic((t - 0.55) / 0.6)
+                    fade_out = 1.0 if t < 3.0 else max(0.0, (3.4 - t) / 0.4)
+                    _paste_with_alpha(frame, hook_sp, 50, int(680 + (1.0 - p_hook) * 140), p_hook * fade_out)
+                    draw.rectangle([280, 1055, int(280 + 520 * p_hook), 1063], fill=(242, 188, 65))
+                    _paste_with_alpha(frame, sub_sp, 80, int(1120 + (1.0 - p_sub) * 90), p_sub * fade_out)
+
+                elif t < 10.8:
+                    p_hdr = _ease_out_cubic((t - 3.4) / 0.45)
+                    fade_mid = 1.0 if t < 10.35 else max(0.0, (10.8 - t) / 0.45)
+                    _paste_with_alpha(frame, mini_header_sp, 60, int(235 - (1.0 - p_hdr) * 50), p_hdr * fade_mid)
+
+                    if tpl == "stats" and chart_label_sprites:
+                        box_top = 445
+                        row_h = 205
+                        for i, (sp_lbl, target_pct) in enumerate(chart_label_sprites):
+                            p_bar = _ease_out_cubic((t - (3.8 + i * 0.7)) / 0.95)
+                            if p_bar <= 0.01:
+                                continue
+                            ry = box_top + i * row_h
+                            _paste_with_alpha(frame, sp_lbl, 80, ry, p_bar * fade_mid)
+                            bar_y1, bar_y2 = ry + 86, ry + 132
+                            draw.rounded_rectangle([80, bar_y1, 1000, bar_y2], radius=22, fill=(32, 38, 56))
+                            fill_w = max(44, int(920 * (target_pct / 100.0) * p_bar))
+                            bar_color = (242, 188, 65) if i == 0 else (225, 28, 42)
+                            draw.rounded_rectangle([1000 - fill_w, bar_y1, 1000, bar_y2], radius=22, fill=bar_color)
+                        if card_sprites:
+                            p_take = _ease_out_cubic((t - 7.3) / 0.6)
+                            _paste_with_alpha(frame, card_sprites[0], 60, int(1360 + (1.0 - p_take) * 80), p_take * fade_mid)
+
+                    elif tpl == "quote":
+                        p_q = _ease_out_cubic((t - 3.6) / 0.65)
+                        _paste_with_alpha(frame, quote_sp, 60, int(470 + (1.0 - p_q) * 90), p_q * fade_mid)
+                        if card_sprites:
+                            p_note = _ease_out_cubic((t - 7.0) / 0.65)
+                            _paste_with_alpha(frame, card_sprites[0], 60, int(1120 + (1.0 - p_note) * 90), p_note * fade_mid)
+
+                    else:
+                        starts = [3.6, 5.6, 7.6]
+                        ys = [470, 730, 990]
+                        for i, c_sp in enumerate(card_sprites):
+                            p_c = _ease_out_cubic((t - starts[i]) / 0.6)
+                            if p_c <= 0.01:
+                                continue
+                            cx_pos = int(60 + (1.0 - p_c) * 260)
+                            _paste_with_alpha(frame, c_sp, cx_pos, ys[i], p_c * fade_mid)
+
+                else:
+                    p_cta = _ease_out_cubic((t - 10.8) / 0.55)
+                    _paste_with_alpha(frame, mini_header_sp, 60, 235, p_cta)
+                    _paste_with_alpha(frame, cta_sp, 60, int(680 + (1.0 - p_cta) * 110), p_cta)
+
+                frame.paste(footer_sp, (0, H - 175), footer_sp)
+                bar_w = int(W * prog_all)
+                draw.rectangle([0, H - 12, W, H], fill=(38, 42, 58))
+                if bar_w > 0:
+                    draw.rectangle([0, H - 12, bar_w, H], fill=(242, 188, 65))
+
+                proc.stdin.write(frame.tobytes())
+
+            proc.stdin.close()
+            err_msg = proc.stderr.read().decode("utf-8", errors="ignore")
+            proc.wait(timeout=90)
+            if proc.returncode != 0:
+                print("[ViralMG] FFmpeg error:", err_msg[:300])
+                return None
+            if os.path.exists(out_mp4) and os.path.getsize(out_mp4) > 20000:
+                with open(out_mp4, "rb") as f:
+                    return f.read()
+        except Exception as e:
+            print("[ViralMG] Render error:", e)
+            try:
+                proc.kill()
+            except Exception:
+                pass
+    return None
+
+
+def produce_and_send_viral_mg(chat_id, news_text, source_fa="", photo_url=""):
+    send_menu_keyboard(chat_id, "🎬 در حال تحلیل خبر با هوش مصنوعی و رندر موشن‌گرافیک ۱۴ ثانیه‌ای اختصاصی...\n⏳ (حدود ۲۰ تا ۳۰ ثانیه زمان می‌برد)")
+    script = generate_viral_mg_script(news_text, source_fa=source_fa)
+    if not script:
+        send_menu_keyboard(chat_id, "⚠ ارتباط با هوش مصنوعی Gemini برای ساخت سناریوی موشن‌گرافیک برقرار نشد.")
+        return
+
+    mp4_bytes = render_viral_mg_video_mp4(script, photo_url=photo_url)
+    if not mp4_bytes:
+        send_menu_keyboard(chat_id, "⚠ خطا در رندر نهایی موشن‌گرافیک با FFmpeg.")
+        return
+
+    tpl_names = {
+        "breaking": "خبر فوری ۳ صحنه‌ای",
+        "stats": "شوک عددی و نمودار متحرک",
+        "quote": "بیانیه و نقل‌قول کوبنده",
+    }
+    vid_cap = (
+        f"✨ موشن‌گرافیک وایرال آماده انتشار شد!\n"
+        f"🎨 قالب انتخابی هوش مصنوعی: {tpl_names.get(script['template'], 'خبر فوری')}\n"
+        f"🔴 برچسب: {script['badge']} | 📰 تیتر: {script['hook_title']}\n"
+        f"👇 کپشن ۶ بخشی آماده کپی دقیقاً در پیام بعدی ارسال شد."
+    )
+    send_telegram_video(chat_id, mp4_bytes, caption=vid_cap)
+    if script.get("caption"):
+        send_telegram_plain_text(chat_id, script["caption"])
 
 
 def handle_callback_query(chat_id, message_id, cb_id, data, state):
@@ -3244,6 +3903,30 @@ def handle_callback_query(chat_id, message_id, cb_id, data, state):
         answer_callback(cb_id, "🔄 در حال بروزرسانی همه لیگ‌ها...")
         check_all_football_free(state)
         send_league_selection_question(chat_id, message_id=message_id)
+
+    elif data == "viral_mg_scan":
+        answer_callback(cb_id, "🔄 در حال اسکن مجدد کانال‌های خبری...")
+        send_viral_mg_selector(chat_id, message_id=message_id)
+
+    elif data == "viral_mg_custom":
+        answer_callback(cb_id, "✍️ متن خبر را بفرستید")
+        CACHE.setdefault("awaiting_custom_mg", {})[str(chat_id)] = True
+        send_menu_keyboard(chat_id, "✍️ لطفاً متن خبر یا آمار مورد نظرتان را در پیام بعدی بفرستید تا بلافاصله موشن‌گرافیک اختصاصی و کپشن ۶ بخشی آن را بسازم.")
+
+    elif data.startswith("mk_vmg_"):
+        vid_key = data.replace("mk_vmg_", "", 1)
+        item = CACHE.get("viral_mg_items", {}).get(vid_key)
+        if item:
+            answer_callback(cb_id, "🎬 شروع ساخت موشن‌گرافیک...")
+            produce_and_send_viral_mg(
+                chat_id,
+                item["text"],
+                source_fa=item.get("source_fa", ""),
+                photo_url=item.get("photo_url", "")
+            )
+        else:
+            answer_callback(cb_id, "⚠ لیست قدیمی شده؛ در حال اسکن مجدد...")
+            send_viral_mg_selector(chat_id, message_id=message_id)
 
     elif data.startswith("showlg_"):
         answer_callback(cb_id, "⚽ دریافت لیست بازی ها...")
