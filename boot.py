@@ -29,7 +29,8 @@ DEFAULT_IG_PAGE = os.environ.get("IG_TARGET_PAGE", "shirazlastnews").strip()
 DEFAULT_IG_SESSION = os.environ.get("IG_SESSIONID", "").strip()
 DEFAULT_FOOTER = os.environ.get("FOOTER_TEXT", "آخرین خبرهای شیراز").strip()
 DEFAULT_REEL_BADGE = os.environ.get("REEL_BADGE", "خبر فوری").strip()
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip
+PIXABAY_API_KEY = os.environ.get("PIXABAY_API_KEY", "").strip()
 DEFAULT_REEL_BOTTOM = os.environ.get("REEL_BOTTOM_TEXT", "برای دریافت آخرین خبرهای ایران و استان فارس با ما همراه باشید | @shirazlastnews").strip()
 
 ACTIVE_START_HOUR = 7
@@ -260,7 +261,7 @@ def to_fa_digits(val):
 
 
 def strip_emojis_for_image(text):
-    return re.sub(r'[^\u0600-\u06FF0-9۰-۹a-zA-Z\s\|\-\:\.\،\/\(\)\%\+\!\؟\?\@\_]', '', str(text)).strip()
+    return re.sub(r'[^\u0600-\u06FF\u200c0-9۰-۹a-zA-Z\s\|\-\:\.\،\/\(\)\%\+\!\؟\?\@\_«»]', '', str(text)).strip()
 
 
 def clamp01(x):
@@ -3267,22 +3268,32 @@ VIRAL_AD_KEYWORDS = (
 VIRAL_MG_SYSTEM_PROMPT = """تو سردبیر ارشد و کارگردان هنری رسانه خبری معتبر @shirazlastnews در اینستاگرام هستی.
 خبر زیر را تحلیل کن و خروجی را فقط و فقط به صورت یک آبجکت JSON معتبر با ساختار دقیق زیر برگردان (بدون هیچ توضیح اضافه یا مارک‌داون):
 {
+  "is_local": false,
   "template": "breaking یا stats یا quote",
   "badge": "فوری یا مهم یا خبر شیراز یا ورزشی یا گزارش",
-  "hook_title": "تیتر کوبنده ۴ تا ۸ کلمه‌ای برای قلاب ۳ ثانیه اول (بدون ایموجی و کلیک‌بیت زرد)",
-  "subtitle": "زیرتیتر توضیحی کوتاه ۶ تا ۱۱ کلمه‌ای (بدون ایموجی)",
-  "cards": ["نکته کلیدی اول حداکثر ۱۰ کلمه", "نکته کلیدی دوم حداکثر ۱۰ کلمه", "نکته کلیدی سوم حداکثر ۱۰ کلمه"],
+  "kicker": "برچسب کوتاه ۲ تا ۴ کلمه‌ای متناسب با جنس خبر (مثلا: گزارش ویژه ورزشی، نبض اقتصاد، خبر فوری شیراز، گزارش ویژه خبری)",
+  "hero_stat": "اگر خبر عدد یا عبارت شوکه‌کننده دارد حداکثر ۳ کلمه مثل «۱۲ میلیون دلار» یا «رشد ۴۰ درصدی»، وگرنه رشته خالی",
+  "hook_title": "تیتر کوتاه و کوبنده ۴ تا ۷ کلمه‌ای برای کاور و فریم صفر (بدون ایموجی، بدون / اضافی، با رعایت کامل نیم‌فاصله فارسی)",
+  "hook_lead": "یک جمله خبری شفاف ۸ تا ۱۳ کلمه‌ای که زیر تیتر تایپ می‌شود و تکرار تیتر نباشد",
+  "scene2_title": "تیتر کوتاه ۳ تا ۵ کلمه‌ای برای صحنه دوم",
+  "scene2_text": "نکته کلیدی یا جزئیات اصلی خبر در ۱۲ تا ۱۸ کلمه (کاملا جدید و بدون تکرار hook_lead)",
+  "scene3_label": "برچسب کوتاه صحنه سوم (مثلا: پیامد ماجرا، جزئیات بیشتر، نکته مهم، واکنش‌ها)",
+  "scene3_text": "زاویه دوم، دلیل یا پیامد خبر در ۱۲ تا ۱۸ کلمه (مطلقاً تکراری با صحنه قبل نباشد)",
   "chart_items": [{"label": "عنوان کوتاه", "value_text": "عدد یا مقدار", "percent": 80}],
-  "quote_speaker": "نام فرد یا نهاد (در صورت وجود)",
-  "quote_text": "نقل قول یا جمله کلیدی کوبنده حداکثر ۱۶ کلمه",
-  "question": "سؤال بسیار کوتاه ۲ ثانیه‌ای برای کامنت (مثل: موافقید؟ ۱: بله | ۲: خیر)",
+  "quote_speaker": "نام دقیق فرد یا نهاد گوینده نقل‌قول",
+  "quote_text": "نقل‌قول دقیق و کوتاه حداکثر ۱۶ کلمه با نیم‌فاصله درست و بدون علائم اضافه",
+  "question": "یک سؤال کوتاه، کاملا واقعی و منطقی فقط بر اساس همین خبر در حداکثر ۱۰ کلمه با فرمت: «...؟ (۱: ... | ۲: ...)»",
+  "subject_query": "نام دقیق شخص، تیم یا مکان اصلی خبر به انگلیسی یا فارسی برای یافتن عکس واقعی (مثلا: Amir Ghalenoei یا Shiraz)",
+  "video_query": "۲ تا ۳ کلمه انگلیسی ساده برای پیدا کردن ویدیوی پس‌زمینه مرتبط در Pixabay (مثلا: football stadium night یا gold coins finance یا city traffic dusk)",
   "caption": "کپشن کامل ۶ بخشی آماده انتشار اینستاگرام"
 }
 
-قوانین انتخاب قالب (template):
-- اگر خبر شامل عدد، درصد، قیمت، تورم، مقایسه مالی یا آمار مهم است: "stats" (حتماً ۲ تا ۴ مورد واقعی در chart_items بگذار با percent عددی بین ۲۵ تا ۱۰۰).
-- اگر خبر محوریت نقل‌قول رسمی، هشدار، بیانیه سیاسی/نظامی یا صحبت مهم یک چهره دارد: "quote".
-- در سایر اخبار فوری، حوادث و شهری شیراز: "breaking".
+قوانین طلایی (الزامی):
+- نیم‌فاصله‌های فارسی را دقیق رعایت کن (مثل: می‌شود، نمی‌شود، تحریم‌ها، قلعه‌نویی، می‌گوید) و هرگز کاراکتر / در پایان جمله نگذار.
+- اگر خبر درباره شیراز یا استان فارس نیست، is_local را false بگذار و در kicker هرگز اسم شیراز را نیاور (عباراتی مثل خلیج فارس یا خبرگزاری فارس محلی نیستند).
+- بین hook_title، hook_lead، scene2_text، quote_text و scene3_text هیچ جمله‌ای نباید تکرار شود؛ هر صحنه باید اطلاعات تازه بدهد.
+- در question هرگز واژه‌های ساختگی یا خارج از متن خبر اضافه نکن؛ سؤال باید مستقیم، واقعی و ۲ ثانیه‌ای باشد.
+- اگر خبر شامل عدد، درصد، قیمت، تورم یا مقایسه مالی است template را "stats" بگذار (با ۲ تا ۳ مورد واقعی در chart_items). اگر محوریت نقل‌قول یک شخص است "quote" و در غیر این صورت "breaking" بگذار.
 
 قوانین فیلد badge (دقیقاً یکی از ۵ عبارت بدون ایموجی):
 - اخبار فوری، نظامی/امنیتی یا حوادث مهم: فوری
@@ -3292,16 +3303,15 @@ VIRAL_MG_SYSTEM_PROMPT = """تو سردبیر ارشد و کارگردان هن�
 - سایر اخبار اجتماعی و عمومی: گزارش
 
 قوانین دقیق فیلد caption (فقط متن آماده انتشار، بدون ستاره ** و مارک‌داون):
-ابتدا تشخیص بده خبر واقعاً مربوط به شهر شیراز یا استان فارس است («محلی») یا خیر («سراسری»). عباراتی مثل «خلیج فارس»، «خبرگزاری فارس»، «خبرگزاری مهر» یا «زبان فارسی» نشانه محلی بودن نیستند.
 ساختار ۶ بخشی کپشن:
 ۱. خط اول: دقیقاً به شکل «⭕ [badge] | [تیتر دقیق حداکثر ۱۲ کلمه]» (بدون کلیک‌بیت).
 ۲. بدنه خبر (با یک خط فاصله زیر تیتر): خلاصه دقیق و رسمی در ۲ تا ۳ خط کوتاه، بدون ایموجی تکراری ✅.
 ۳. خط تعاملی (با یک خط فاصله زیر بدنه): با 💬 شروع شود و یک سؤال کوتاه ۲ ثانیه‌ای (مثل ۱: بله | ۲: خیر) بپرسد. هرگز برای اخبار نظامی، سیاسی، اقتصادی یا ورزشی سؤال «مقصر کیه؟» نپرس.
 ۴. دعوت به فالو (با یک خط فاصله زیر سؤال):
-- اگر محلی (شیراز و فارس) بود دقیقاً این دو خط:
+- اگر is_local برابر true بود دقیقاً این دو خط:
 🔔 پوشش لحظه‌ای اخبار شیراز و استان فارس در استوری‌ها و ریلزها
 📲 برای پیگیری ادامه خبر فالو کنید: @shirazlastnews
-- اگر سراسری یا بین‌المللی بود دقیقاً این دو خط:
+- اگر is_local برابر false بود دقیقاً این دو خط:
 🔥 فوری‌ترین ویدیوهای خبری ایران در ریلزها + پوشش لحظه‌ای شیراز در استوری‌ها
 📲 برای پیگیری ادامه خبر فالو کنید: @shirazlastnews
 ۵. منبع (با یک خط فاصله زیر دعوت به فالو): «📌 منبع: [نام منبع]» (اگر منبعی نبود این خط را حذف کن).
@@ -3486,6 +3496,22 @@ def send_viral_mg_selector(chat_id, message_id=None):
         print("[ViralMG] Send selector error:", e)
 
 
+import array
+import base64
+import glob
+import math
+import random
+import wave
+
+
+def _clean_editorial_text(text):
+    s = str(text or "").replace("**", "").replace("⭕", "").replace("💬", "")
+    s = re.sub(r'[^\u0600-\u06FF\u200c0-9۰-۹a-zA-Z\s\|\-\:\.\،\/\(\)\%\+\!\؟\?\@\_«»]', ' ', s)
+    s = re.sub(r'(?<![0-9۰-۹])/+|/(?![0-9۰-۹])', ' ', s)
+    s = re.sub(r'[ \t]{2,}', ' ', s)
+    return s.strip(" /|-")
+
+
 def generate_viral_mg_script(news_text, source_fa=""):
     clean_input = (news_text or "").strip()
     if not GEMINI_API_KEY or len(clean_input) < 10:
@@ -3496,7 +3522,7 @@ def generate_viral_mg_script(news_text, source_fa=""):
         "systemInstruction": {"parts": [{"text": VIRAL_MG_SYSTEM_PROMPT}]},
         "contents": [{"role": "user", "parts": [{"text": user_content}]}],
         "generationConfig": {
-            "temperature": 0.4,
+            "temperature": 0.35,
             "responseMimeType": "application/json"
         }
     }
@@ -3521,49 +3547,67 @@ def generate_viral_mg_script(news_text, source_fa=""):
             if tpl not in ("breaking", "stats", "quote"):
                 tpl = "breaking"
 
-            cards = [str(c).replace("**", "").strip() for c in (parsed.get("cards") or []) if str(c).strip()][:3]
-            if not cards:
-                cards = [str(parsed.get("subtitle", "") or clean_input[:70]).strip()]
-
             chart_items = []
-            for ci in (parsed.get("chart_items") or [])[:4]:
+            for ci in (parsed.get("chart_items") or [])[:3]:
                 if isinstance(ci, dict) and ci.get("label"):
                     try:
                         pct = int(float(ci.get("percent", 70)))
                     except Exception:
                         pct = 70
                     chart_items.append({
-                        "label": str(ci.get("label", "")).strip()[:28],
-                        "value_text": str(ci.get("value_text", "")).strip()[:22],
-                        "percent": max(20, min(100, pct))
+                        "label": _clean_editorial_text(to_fa_digits(ci.get("label", "")))[:30],
+                        "value_text": _clean_editorial_text(to_fa_digits(ci.get("value_text", "")))[:24],
+                        "percent": max(22, min(100, pct))
                     })
             if tpl == "stats" and len(chart_items) < 2:
                 tpl = "breaking"
 
+            is_local = bool(parsed.get("is_local", False))
+            badge = _clean_editorial_text(parsed.get("badge", "فوری")) or "فوری"
+            default_kicker = "خبر اختصاصی شیراز و فارس" if is_local else (
+                "گزارش ویژه ورزشی" if badge == "ورزشی" else (
+                    "نبض بازار و اقتصاد" if badge == "مهم" else "گزارش ویژه خبری"
+                )
+            )
+            kicker = _clean_editorial_text(parsed.get("kicker", "")) or default_kicker
+            if not is_local and "شیراز" in kicker:
+                kicker = default_kicker
+
+            hook_title = _clean_editorial_text(to_fa_digits(parsed.get("hook_title", ""))) or _clean_editorial_text(clean_input[:55])
+            hook_lead = _clean_editorial_text(to_fa_digits(parsed.get("hook_lead", ""))) or "جزئیات تازه از این خبر را در ادامه ببینید"
+            scene2_title = _clean_editorial_text(to_fa_digits(parsed.get("scene2_title", ""))) or "جزئیات اصلی خبر"
+            scene2_text = _clean_editorial_text(to_fa_digits(parsed.get("scene2_text", ""))) or hook_lead
+            scene3_label = _clean_editorial_text(to_fa_digits(parsed.get("scene3_label", ""))) or "نکته کلیدی و پیامدها"
+            scene3_text = _clean_editorial_text(to_fa_digits(parsed.get("scene3_text", ""))) or ""
+            hero_stat = _clean_editorial_text(to_fa_digits(parsed.get("hero_stat", "")))[:26]
+            q_speaker = _clean_editorial_text(to_fa_digits(parsed.get("quote_speaker", ""))) or source_fa or "گزارش ویژه"
+            q_text = _clean_editorial_text(to_fa_digits(parsed.get("quote_text", ""))) or scene2_text
+            question = _clean_editorial_text(to_fa_digits(parsed.get("question", ""))) or "دیدگاه شما چیست؟ (۱: موافق | ۲: مخالف)"
+
             GEMINI_ACTIVE_MODEL["name"] = model_name
             return {
+                "is_local": is_local,
                 "template": tpl,
-                "badge": str(parsed.get("badge", "فوری") or "فوری").replace("⭕", "").strip(),
-                "hook_title": str(parsed.get("hook_title", "") or clean_input[:55]).replace("**", "").strip(),
-                "subtitle": str(parsed.get("subtitle", "") or "").replace("**", "").strip(),
-                "cards": cards,
+                "badge": badge,
+                "kicker": kicker,
+                "hero_stat": hero_stat,
+                "hook_title": hook_title,
+                "hook_lead": hook_lead,
+                "scene2_title": scene2_title,
+                "scene2_text": scene2_text,
+                "scene3_label": scene3_label,
+                "scene3_text": scene3_text,
                 "chart_items": chart_items,
-                "quote_speaker": str(parsed.get("quote_speaker", "") or source_fa or "گزارش ویژه").strip(),
-                "quote_text": str(parsed.get("quote_text", "") or cards[0]).replace("**", "").strip(),
-                "question": str(parsed.get("question", "نظر شما چیست؟ (۱: موافق | ۲: مخالف)")).replace("💬", "").strip(),
+                "quote_speaker": q_speaker,
+                "quote_text": q_text,
+                "question": question,
+                "subject_query": str(parsed.get("subject_query", "") or "").strip()[:80],
+                "video_query": str(parsed.get("video_query", "") or "news broadcast dark").strip()[:60],
                 "caption": str(parsed.get("caption", "") or "").replace("**", "").strip(),
             }
         except Exception as e:
             print(f"[ViralMG Gemini] {model_name} error:", e)
     return None
-
-
-import array
-import base64
-import glob
-import math
-import random
-import wave
 
 
 def _find_local_vazirmatn_data_uri():
@@ -3573,8 +3617,7 @@ def _find_local_vazirmatn_data_uri():
         "/usr/share/fonts/**/*vazir*.ttf",
     ]
     for pat in search_patterns:
-        matches = glob.glob(pat, recursive=True)
-        for path in matches:
+        for path in glob.glob(pat, recursive=True):
             if os.path.isfile(path) and os.path.getsize(path) > 15000:
                 try:
                     with open(path, "rb") as f:
@@ -3587,91 +3630,229 @@ def _find_local_vazirmatn_data_uri():
     return ""
 
 
-def _fetch_photo_as_data_uri(photo_url):
-    if not photo_url:
+def _download_image_to_data_uri(img_url, headers=None):
+    if not img_url:
         return ""
     try:
-        r = requests.get(photo_url, headers=HEADERS, timeout=12)
-        if r.status_code == 200 and len(r.content) > 4000:
-            ctype = (r.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip()
+        r = requests.get(img_url, headers=headers or HEADERS, timeout=12)
+        if r.status_code == 200 and len(r.content) > 6500:
+            ctype = (r.headers.get("Content-Type") or "image/jpeg").split(";")[0].strip().lower()
+            if "svg" in ctype or "gif" in ctype or "html" in ctype:
+                return ""
             if not ctype.startswith("image/"):
                 ctype = "image/jpeg"
             b64 = base64.b64encode(r.content).decode("ascii")
             return f"data:{ctype};base64,{b64}"
-    except Exception as e:
-        print("[ViralMG] Photo fetch error:", e)
+    except Exception:
+        pass
     return ""
 
 
-def _build_cinematic_sfx_wav(wav_path, duration_sec, type_windows, boom_times, whoosh_times):
+def _fetch_subject_photo_data_uri(photo_url="", subject_query=""):
+    if photo_url:
+        uri = _download_image_to_data_uri(photo_url)
+        if uri:
+            return uri, "post"
+
+    q = (subject_query or "").strip()
+    if not q:
+        return "", ""
+
+    wiki_headers = {"User-Agent": "ShirazLastNewsEditorialBot/2.0 (https://instagram.com/shirazlastnews)"}
+    langs = ["fa", "en"] if re.search(r'[\u0600-\u06FF]', q) else ["en", "fa"]
+    for lang in langs:
+        try:
+            api = f"https://{lang}.wikipedia.org/w/api.php"
+            params = {
+                "action": "query", "generator": "search", "gsrsearch": q, "gsrlimit": 3,
+                "prop": "pageimages", "piprop": "thumbnail", "pithumbsize": 1000, "format": "json"
+            }
+            r = requests.get(api, params=params, headers=wiki_headers, timeout=10)
+            if r.status_code == 200:
+                pages = list((r.json().get("query", {}).get("pages") or {}).values())
+                pages.sort(key=lambda x: x.get("index", 99))
+                for pg in pages:
+                    src = (pg.get("thumbnail") or {}).get("source", "")
+                    if src and not any(bad in src.lower() for bad in ("flag_of_", "logo", "emblem", "coat_of_arms", ".svg")):
+                        uri = _download_image_to_data_uri(src, headers=wiki_headers)
+                        if uri:
+                            return uri, "wiki"
+        except Exception as e:
+            print("[ViralMG] Wiki photo search error:", e)
+    return "", ""
+
+
+def _fetch_pixabay_video_mp4(query, dest_mp4_path):
+    api_key = os.environ.get("PIXABAY_API_KEY", "").strip()
+    if not api_key:
+        return False
+
+    q_clean = re.sub(r'[^a-zA-Z0-9\s]', ' ', (query or "")).strip()
+    q_clean = re.sub(r'\s+', ' ', q_clean)[:80]
+    queries_to_try = []
+    for cand in (q_clean, (q_clean.split()[0] if q_clean else ""), "news broadcast dark", "abstract dark"):
+        if cand and cand not in queries_to_try:
+            queries_to_try.append(cand)
+
+    headers = {"User-Agent": "ShirazLastNewsBot/2.0"}
+    for q_item in queries_to_try:
+        try:
+            params = {
+                "key": api_key,
+                "q": q_item,
+                "per_page": 6,
+                "safesearch": "true",
+                "video_type": "all",
+            }
+            r = requests.get("https://pixabay.com/api/videos/", params=params, headers=headers, timeout=12)
+            if r.status_code != 200:
+                continue
+            hits = r.json().get("hits") or []
+            if not hits:
+                continue
+            for hit in hits[:5]:
+                vids = hit.get("videos") or {}
+                v_url = ""
+                for size_key in ("medium", "large", "small"):
+                    cand_url = (vids.get(size_key) or {}).get("url", "")
+                    if cand_url:
+                        v_url = cand_url
+                        break
+                if not v_url:
+                    continue
+                vr = requests.get(v_url, headers=headers, stream=True, timeout=25)
+                if vr.status_code == 200:
+                    total = 0
+                    with open(dest_mp4_path, "wb") as f:
+                        for chunk in vr.iter_content(chunk_size=65536):
+                            if chunk:
+                                f.write(chunk)
+                                total += len(chunk)
+                                if total > 24_000_000:
+                                    break
+                    if os.path.exists(dest_mp4_path) and os.path.getsize(dest_mp4_path) > 60000:
+                        return True
+        except Exception as e:
+            print("[ViralMG] Pixabay fetch error:", e)
+    return False
+
+
+def _load_real_type_sfx_samples(tmpdir, sr=44100):
+    candidates = ["type.mp3", "type.wav", "typing.mp3"]
+    src_file = next((c for c in candidates if os.path.exists(c) and os.path.getsize(c) > 500), None)
+    if not src_file:
+        return None
+    tmp_wav = os.path.join(tmpdir, "type_decoded.wav")
+    try:
+        res = subprocess.run(
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", src_file, "-ac", "1", "-ar", str(sr), "-sample_fmt", "s16", tmp_wav],
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=15
+        )
+        if res.returncode != 0 or not os.path.exists(tmp_wav):
+            return None
+        with wave.open(tmp_wav, "rb") as wf:
+            raw = wf.readframes(wf.getnframes())
+        pcm = array.array("h")
+        pcm.frombytes(raw)
+        if sys.byteorder == "big":
+            pcm.byteswap()
+        if len(pcm) < 400:
+            return None
+        peak = max(abs(x) for x in pcm) or 1
+        norm = 0.72 / peak
+        return [x * norm for x in pcm]
+    except Exception as e:
+        print("[ViralMG] Load type.mp3 error:", e)
+        return None
+
+
+def _build_editorial_sfx_wav(wav_path, tmpdir, duration_sec, type_windows, cut_times):
     sr = 44100
     total_samples = int(duration_sec * sr)
     buf = [0.0] * total_samples
-    rng = random.Random(42)
+    rng = random.Random(77)
 
-    def add_boom(t_sec, gain=0.88):
+    def add_soft_transition(t_sec, gain=0.45):
         start = int(t_sec * sr)
-        n = int(0.70 * sr)
+        n = int(0.32 * sr)
         phase = 0.0
-        for i in range(n):
-            idx = start + i
-            if idx >= total_samples:
-                break
-            dt = i / sr
-            freq = 36.0 + 95.0 * math.exp(-dt * 9.5)
-            phase += 2.0 * math.pi * freq / sr
-            env = math.exp(-dt * 4.8) * min(1.0, dt / 0.008)
-            punch = (rng.uniform(-1.0, 1.0) * math.exp(-dt * 120.0)) * 0.35
-            buf[idx] += (math.sin(phase) * env + punch) * gain
-
-    def add_whoosh(t_sec, gain=0.42):
-        start = int(t_sec * sr)
-        n = int(0.34 * sr)
         lp = 0.0
         for i in range(n):
             idx = start + i
             if idx >= total_samples:
                 break
-            p = i / n
-            env = math.sin(math.pi * p) ** 1.6
-            alpha = 0.05 + 0.32 * math.sin(math.pi * p)
-            noise = rng.uniform(-1.0, 1.0)
-            lp = lp + alpha * (noise - lp)
-            buf[idx] += lp * env * gain
-
-    def add_type_click(t_sec, gain=0.34):
-        start = int(t_sec * sr)
-        n = int(0.022 * sr)
-        f1 = rng.uniform(1950.0, 2750.0)
-        f2 = rng.uniform(3800.0, 4900.0)
-        amp_var = rng.uniform(0.82, 1.15)
-        for i in range(n):
-            idx = start + i
-            if idx >= total_samples:
-                break
             dt = i / sr
-            env = math.exp(-dt * 210.0)
-            tick = (
-                0.55 * math.sin(2.0 * math.pi * f1 * dt)
-                + 0.25 * math.sin(2.0 * math.pi * f2 * dt)
-                + 0.45 * rng.uniform(-1.0, 1.0) * math.exp(-dt * 420.0)
-            )
-            buf[idx] += tick * env * gain * amp_var
+            p = i / n
+            freq = 42.0 + 48.0 * math.exp(-dt * 12.0)
+            phase += 2.0 * math.pi * freq / sr
+            sub = math.sin(phase) * math.exp(-dt * 9.0) * min(1.0, dt / 0.012)
+            noise = rng.uniform(-1.0, 1.0)
+            lp = lp + (0.04 + 0.14 * math.sin(math.pi * p)) * (noise - lp)
+            whoosh = lp * (math.sin(math.pi * p) ** 1.8) * 0.65
+            buf[idx] += (sub * 0.75 + whoosh) * gain
 
-    for bt in boom_times:
-        add_boom(bt)
-    for wt in whoosh_times:
-        add_whoosh(wt)
-    for t_start, t_end, char_count in type_windows:
-        if char_count <= 0 or t_end <= t_start:
-            continue
-        clicks = min(max(6, int(char_count * 0.72)), int((t_end - t_start) * 16))
-        step = (t_end - t_start) / max(1, clicks)
-        for c in range(clicks):
-            jitter = rng.uniform(-0.008, 0.008)
-            add_type_click(max(0.0, t_start + c * step + jitter))
+    for ct in cut_times:
+        add_soft_transition(ct)
 
-    pcm = array.array("h", (max(-32767, min(32767, int(math.tanh(s) * 31500))) for s in buf))
+    real_type = _load_real_type_sfx_samples(tmpdir, sr=sr)
+
+    if real_type:
+        is_loop_file = len(real_type) >= int(0.55 * sr)
+        if is_loop_file:
+            fade_n = int(0.035 * sr)
+            for w_idx, (t_start, t_end, char_count) in enumerate(type_windows):
+                if char_count <= 0 or t_end <= t_start:
+                    continue
+                s0 = int(t_start * sr)
+                s1 = min(total_samples, int(t_end * sr))
+                w_len = s1 - s0
+                if w_len <= 0:
+                    continue
+                offset = (w_idx * int(0.47 * sr)) % len(real_type)
+                for i in range(w_len):
+                    env = 1.0
+                    if i < fade_n:
+                        env = i / max(1, fade_n)
+                    elif i > w_len - fade_n:
+                        env = (w_len - i) / max(1, fade_n)
+                    buf[s0 + i] += real_type[(offset + i) % len(real_type)] * env * 0.78
+        else:
+            c_len = len(real_type)
+            for t_start, t_end, char_count in type_windows:
+                if char_count <= 0 or t_end <= t_start:
+                    continue
+                clicks = min(max(5, int(char_count * 0.62)), int((t_end - t_start) * 13))
+                step = (t_end - t_start) / max(1, clicks)
+                for c in range(clicks):
+                    t_c = max(0.0, t_start + c * step + rng.uniform(-0.008, 0.008))
+                    s0 = int(t_c * sr)
+                    amp = rng.uniform(0.62, 0.85)
+                    for i in range(c_len):
+                        idx = s0 + i
+                        if idx >= total_samples:
+                            break
+                        buf[idx] += real_type[i] * amp
+    else:
+        for t_start, t_end, char_count in type_windows:
+            if char_count <= 0 or t_end <= t_start:
+                continue
+            clicks = min(max(5, int(char_count * 0.55)), int((t_end - t_start) * 12))
+            step = (t_end - t_start) / max(1, clicks)
+            for c in range(clicks):
+                s0 = int(max(0.0, t_start + c * step + rng.uniform(-0.009, 0.009)) * sr)
+                n = int(0.018 * sr)
+                lp = 0.0
+                amp = rng.uniform(0.18, 0.28)
+                for i in range(n):
+                    idx = s0 + i
+                    if idx >= total_samples:
+                        break
+                    dt = i / sr
+                    lp = lp + 0.18 * (rng.uniform(-1.0, 1.0) - lp)
+                    thock = math.sin(2.0 * math.pi * 420.0 * dt) * 0.35 + lp * 0.85
+                    buf[idx] += thock * math.exp(-dt * 240.0) * amp
+
+    pcm = array.array("h", (max(-32767, min(32767, int(math.tanh(s) * 31000))) for s in buf))
     if sys.byteorder == "big":
         pcm.byteswap()
     with wave.open(wav_path, "wb") as wf:
@@ -3681,7 +3862,7 @@ def _build_cinematic_sfx_wav(wav_path, duration_sec, type_windows, boom_times, w
         wf.writeframes(pcm.tobytes())
 
 
-CINEMATIC_NEWS_HTML_TEMPLATE = """<!DOCTYPE html>
+EDITORIAL_V2_HTML_TEMPLATE = """<!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8" />
@@ -3695,10 +3876,13 @@ CINEMATIC_NEWS_HTML_TEMPLATE = """<!DOCTYPE html>
     width: 1080px;
     height: 1920px;
     overflow: hidden;
-    background: #060913;
+    background: #070b14;
     font-family: 'Vazirmatn', 'Tahoma', sans-serif;
     color: #ffffff;
     -webkit-font-smoothing: antialiased;
+  }
+  body.has-video-bg, body.has-video-bg .stage {
+    background: transparent !important;
   }
 
   .stage {
@@ -3706,600 +3890,460 @@ CINEMATIC_NEWS_HTML_TEMPLATE = """<!DOCTYPE html>
     width: 1080px;
     height: 1920px;
     overflow: hidden;
-    background: radial-gradient(circle at 20% 20%, #162244 0%, #090d1b 52%, #04060d 100%);
+    background: radial-gradient(circle at 22% 18%, #1a284b 0%, #0b1020 55%, #050811 100%);
   }
 
-  /* Background Photo with Cinematic Ken Burns */
-  .bg-layer {
+  .bg-photo {
     position: absolute;
-    inset: -80px;
+    inset: -70px;
     background-size: cover;
-    background-position: center;
+    background-position: center 22%;
     transform-origin: center center;
-    will-change: transform, filter;
   }
-  .bg-grid {
+  .bg-studio-beams {
     position: absolute;
     inset: 0;
-    background-image:
-      linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px);
-    background-size: 72px 72px;
-    opacity: 0.55;
+    background:
+      radial-gradient(circle at 82% 18%, rgba(235, 28, 48, 0.30) 0%, transparent 46%),
+      radial-gradient(circle at 18% 72%, rgba(246, 196, 83, 0.22) 0%, transparent 48%),
+      linear-gradient(135deg, rgba(255,255,255,0.03) 25%, transparent 25%, transparent 50%, rgba(255,255,255,0.03) 50%, rgba(255,255,255,0.03) 75%, transparent 75%);
+    background-size: 100% 100%, 100% 100%, 160px 160px;
   }
-  .bg-vignette {
+
+  .scrim {
     position: absolute;
     inset: 0;
     background: linear-gradient(
       180deg,
-      rgba(5, 8, 18, 0.86) 0%,
-      rgba(5, 8, 18, 0.45) 32%,
-      rgba(5, 8, 18, 0.72) 68%,
-      rgba(4, 6, 14, 0.96) 100%
+      rgba(6, 9, 18, 0.72) 0%,
+      rgba(6, 9, 18, 0.22) 26%,
+      rgba(6, 9, 18, 0.62) 56%,
+      rgba(6, 9, 18, 0.88) 78%,
+      rgba(5, 8, 15, 0.94) 100%
+    );
+    z-index: 2;
+  }
+  body.has-video-bg .scrim {
+    background: linear-gradient(
+      180deg,
+      rgba(6, 9, 18, 0.68) 0%,
+      rgba(6, 9, 18, 0.34) 30%,
+      rgba(6, 9, 18, 0.62) 64%,
+      rgba(5, 8, 15, 0.84) 100%
     );
   }
-  .bg-glow-red {
-    position: absolute;
-    width: 720px;
-    height: 720px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(235, 22, 46, 0.32) 0%, rgba(235, 22, 46, 0) 70%);
-    top: -180px;
-    right: -180px;
-    filter: blur(20px);
-  }
-  .bg-glow-gold {
-    position: absolute;
-    width: 760px;
-    height: 760px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(245, 190, 56, 0.22) 0%, rgba(245, 190, 56, 0) 70%);
-    bottom: 180px;
-    left: -200px;
-    filter: blur(25px);
-  }
 
-  #fxCanvas {
+  .top-progress-bg {
     position: absolute;
-    inset: 0;
-    width: 1080px;
-    height: 1920px;
-    pointer-events: none;
-    z-index: 4;
-  }
-
-  /* Broadcast Top Bar */
-  .top-laser {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
+    top: 0; left: 0; right: 0;
     height: 10px;
-    background: linear-gradient(90deg, #ff1e38, #ffb833, #ff1e38);
-    z-index: 25;
-    box-shadow: 0 0 28px rgba(255, 30, 56, 0.85);
+    background: rgba(255, 255, 255, 0.14);
+    z-index: 30;
   }
-  .broadcast-header {
+  .top-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #ff223d, #ffd363);
+    box-shadow: 0 0 18px rgba(255, 211, 99, 0.85);
+  }
+
+  .editorial-header {
     position: absolute;
-    top: 64px;
-    left: 60px;
-    right: 60px;
+    top: 175px;
+    left: 68px;
+    right: 68px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     z-index: 20;
   }
-  .badge-pill {
-    display: inline-flex;
+  .header-right {
+    display: flex;
     align-items: center;
     gap: 16px;
-    padding: 16px 34px;
-    border-radius: 999px;
-    background: linear-gradient(135deg, #e6122b 0%, #a8081c 100%);
-    border: 2px solid rgba(255, 220, 140, 0.55);
-    box-shadow: 0 12px 36px rgba(230, 18, 43, 0.52), inset 0 1px 0 rgba(255,255,255,0.35);
-    font-size: 34px;
-    font-weight: 900;
-    letter-spacing: -0.3px;
   }
-  .live-dot {
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: #ffffff;
-    box-shadow: 0 0 16px #ffffff;
-  }
-  .brand-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 16px;
-    padding: 14px 26px;
-    border-radius: 999px;
-    background: rgba(12, 16, 30, 0.72);
-    border: 1.5px solid rgba(255, 255, 255, 0.16);
-    backdrop-filter: blur(16px);
-  }
-  .brand-handle {
-    font-size: 27px;
-    font-weight: 700;
-    color: #f6c453;
-    direction: ltr;
-  }
-  .eq-bars {
-    display: flex;
-    align-items: flex-end;
-    gap: 5px;
-    height: 28px;
-  }
-  .eq-bar {
-    width: 5px;
-    border-radius: 4px;
-    background: linear-gradient(180deg, #ffdf73 0%, #ff2442 100%);
-  }
-
-  /* Scene Containers */
-  .scene {
-    position: absolute;
-    inset: 0;
-    z-index: 10;
-    pointer-events: none;
-  }
-
-  /* Scene 1: Explosive Hook */
-  .hook-wrap {
-    position: absolute;
-    top: 470px;
-    left: 64px;
-    right: 64px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 34px;
-  }
-  .hook-kicker {
+  .badge-tag {
     display: inline-flex;
     align-items: center;
     gap: 12px;
-    padding: 10px 24px;
-    border-radius: 12px;
-    background: rgba(246, 196, 83, 0.16);
-    border: 1.5px solid rgba(246, 196, 83, 0.55);
-    color: #ffd46b;
-    font-size: 28px;
-    font-weight: 800;
-  }
-  .hook-box {
-    width: 100%;
-    padding: 44px 46px;
-    border-radius: 34px;
-    background: linear-gradient(145deg, rgba(12, 17, 32, 0.84) 0%, rgba(8, 11, 22, 0.76) 100%);
-    border: 2px solid rgba(255, 255, 255, 0.16);
-    border-right: 12px solid #ff1e38;
-    backdrop-filter: blur(22px);
-    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.62);
-  }
-  .hook-title {
-    font-size: 74px;
+    padding: 12px 28px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #eb1630 0%, #b0081d 100%);
+    box-shadow: 0 10px 28px rgba(235, 22, 48, 0.48);
+    font-size: 31px;
     font-weight: 900;
-    line-height: 1.42;
     color: #ffffff;
-    text-shadow: 0 6px 24px rgba(0, 0, 0, 0.65);
-    min-height: 215px;
   }
-  .hook-underline {
-    height: 8px;
-    border-radius: 6px;
-    background: linear-gradient(90deg, #ffb833, #ff1e38);
-    margin-top: 26px;
-    box-shadow: 0 0 22px rgba(255, 184, 51, 0.65);
+  .live-dot {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 0 12px #ffffff;
   }
-  .sub-pill {
-    width: 100%;
-    padding: 28px 36px;
-    border-radius: 26px;
-    background: rgba(15, 21, 38, 0.82);
-    border: 1.5px solid rgba(246, 196, 83, 0.42);
-    backdrop-filter: blur(18px);
-    font-size: 36px;
+  .kicker-text {
+    font-size: 27px;
     font-weight: 700;
-    line-height: 1.55;
-    color: #ffe28a;
-    box-shadow: 0 18px 45px rgba(0, 0, 0, 0.48);
+    color: rgba(255, 255, 255, 0.88);
+    text-shadow: 0 2px 10px rgba(0,0,0,0.8);
+  }
+  .brand-minimal {
+    padding: 10px 22px;
+    border-radius: 999px;
+    background: rgba(8, 12, 24, 0.70);
+    border: 1.5px solid rgba(255, 211, 99, 0.42);
+    font-size: 26px;
+    font-weight: 800;
+    color: #ffd363;
+    direction: ltr;
   }
 
-  /* Typing Cursor */
+  .safe-stage {
+    position: absolute;
+    top: 290px;
+    bottom: 430px;
+    left: 68px;
+    right: 92px;
+    z-index: 12;
+  }
+  .scene {
+    position: absolute;
+    inset: 0;
+  }
+
   .cursor {
     display: inline-block;
-    width: 10px;
-    height: 0.92em;
-    background: #ff2644;
-    margin-right: 8px;
+    width: 8px;
+    height: 0.9em;
+    background: #ff2540;
+    margin-right: 7px;
     vertical-align: -0.12em;
-    border-radius: 3px;
-    box-shadow: 0 0 18px rgba(255, 38, 68, 0.95);
+    border-radius: 2px;
+    box-shadow: 0 0 14px rgba(255, 37, 64, 0.95);
   }
 
-  /* Persistent Mini Header in Scene 2 & 3 */
-  .mini-header {
+  .s1-layout {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 26px;
+    padding-bottom: 18px;
+  }
+  .s1-photo-frame {
+    width: 100%;
+    height: 455px;
+    border-radius: 28px;
+    overflow: hidden;
+    border: 2px solid rgba(255, 211, 99, 0.45);
+    box-shadow: 0 26px 64px rgba(0, 0, 0, 0.62);
+    position: relative;
+    margin-bottom: auto;
+    margin-top: 10px;
+  }
+  .s1-photo-inner {
+    width: 100%;
+    height: 100%;
+    background-size: cover;
+    background-position: center 22%;
+  }
+  .s1-photo-frame::after {
+    content: "";
     position: absolute;
-    top: 196px;
-    left: 60px;
-    right: 60px;
-    padding: 26px 34px;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 58%, rgba(6, 9, 18, 0.65) 100%);
+  }
+
+  .hero-stat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    align-self: flex-start;
+    padding: 14px 32px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, #ffd363 0%, #f09e18 100%);
+    color: #090d18;
+    font-size: 46px;
+    font-weight: 900;
+    box-shadow: 0 14px 38px rgba(240, 158, 24, 0.48);
+  }
+  .s1-title-block {
+    padding: 30px 34px;
     border-radius: 26px;
-    background: rgba(12, 17, 32, 0.82);
+    background: rgba(8, 12, 24, 0.84);
     border: 1.5px solid rgba(255, 255, 255, 0.14);
-    border-right: 10px solid #f6c453;
-    backdrop-filter: blur(20px);
-    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
-    font-size: 38px;
-    font-weight: 800;
-    line-height: 1.48;
-    color: #ffd975;
-    z-index: 15;
+    border-right: 11px solid #ff223d;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.58);
+  }
+  .s1-headline {
+    font-size: 64px;
+    font-weight: 900;
+    line-height: 1.38;
+    color: #ffffff;
+    text-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+  }
+  .s1-accent-bar {
+    height: 7px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #ffd363, #ff223d);
+    margin-top: 20px;
+  }
+  .s1-lead-box {
+    padding: 24px 30px;
+    border-radius: 22px;
+    background: rgba(11, 16, 30, 0.86);
+    border: 1.5px solid rgba(255, 211, 99, 0.34);
+    font-size: 35px;
+    font-weight: 700;
+    line-height: 1.56;
+    color: #ffe79e;
+    min-height: 132px;
   }
 
-  /* Scene 2: Breaking Cards */
-  .cards-stack {
-    position: absolute;
-    top: 410px;
-    left: 60px;
-    right: 60px;
-    bottom: 300px;
+  .topic-ribbon {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 26px;
+    border-radius: 14px;
+    background: rgba(10, 15, 28, 0.84);
+    border: 1.5px solid rgba(255, 255, 255, 0.16);
+    border-right: 7px solid #ffd363;
+    font-size: 29px;
+    font-weight: 800;
+    color: #ffd363;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .s2-wrap {
+    height: 100%;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 36px;
+    gap: 30px;
   }
-  .news-card {
+  .editorial-panel {
+    padding: 44px 42px;
+    border-radius: 30px;
+    background: rgba(8, 12, 24, 0.88);
+    border: 1.5px solid rgba(255, 255, 255, 0.16);
+    border-right: 11px solid #ff223d;
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.60);
     position: relative;
     overflow: hidden;
-    display: flex;
-    align-items: center;
-    gap: 28px;
-    padding: 36px 38px;
-    border-radius: 30px;
-    background: linear-gradient(135deg, rgba(15, 21, 38, 0.86) 0%, rgba(10, 14, 26, 0.80) 100%);
-    border: 1.5px solid rgba(255, 255, 255, 0.16);
-    border-right: 10px solid #ff1e38;
-    backdrop-filter: blur(22px);
-    box-shadow: 0 24px 55px rgba(0, 0, 0, 0.52);
-    min-height: 225px;
   }
-  .news-card.gold-accent {
-    border-right-color: #f6c453;
+  .editorial-panel.gold-edge {
+    border-right-color: #ffd363;
   }
-  .card-num {
-    flex-shrink: 0;
-    width: 82px;
-    height: 82px;
-    border-radius: 22px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 38px;
-    font-weight: 900;
+  .panel-eyebrow {
+    display: inline-block;
+    padding: 8px 22px;
+    border-radius: 12px;
+    background: rgba(255, 34, 61, 0.20);
+    border: 1.5px solid rgba(255, 34, 61, 0.65);
+    color: #ffd363;
+    font-size: 30px;
+    font-weight: 800;
+    margin-bottom: 24px;
+  }
+  .panel-big-text {
+    font-size: 46px;
+    font-weight: 800;
+    line-height: 1.62;
     color: #ffffff;
-    background: linear-gradient(135deg, #ff1e38 0%, #a8081c 100%);
-    box-shadow: 0 10px 26px rgba(255, 30, 56, 0.45);
+    min-height: 220px;
   }
-  .news-card.gold-accent .card-num {
-    background: linear-gradient(135deg, #ffd46b 0%, #d49217 100%);
-    color: #0b0f1c;
-    box-shadow: 0 10px 26px rgba(246, 196, 83, 0.42);
-  }
-  .card-text {
-    font-size: 40px;
-    font-weight: 700;
-    line-height: 1.55;
-    color: #f5f7ff;
-  }
-  .card-sheen {
+  .quote-glyph {
     position: absolute;
-    top: -40%;
-    width: 180px;
-    height: 200%;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.16), transparent);
-    transform: rotate(22deg);
-    pointer-events: none;
+    top: 10px;
+    left: 34px;
+    font-size: 132px;
+    font-weight: 900;
+    line-height: 1;
+    color: rgba(255, 211, 99, 0.18);
   }
 
-  /* Scene 2: Stats Chart */
-  .stats-wrap {
-    position: absolute;
-    top: 410px;
-    left: 60px;
-    right: 60px;
-    bottom: 290px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 32px;
+  .stats-hero-num {
+    font-size: 76px;
+    font-weight: 900;
+    color: #ffd363;
+    text-shadow: 0 6px 26px rgba(255, 211, 99, 0.35);
+    margin-bottom: 10px;
   }
-  .chart-panel {
-    padding: 40px 38px;
-    border-radius: 32px;
-    background: rgba(12, 17, 32, 0.86);
-    border: 1.5px solid rgba(255, 255, 255, 0.16);
-    backdrop-filter: blur(22px);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  .stat-list {
     display: flex;
     flex-direction: column;
-    gap: 34px;
-  }
-  .stat-row {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+    gap: 28px;
   }
   .stat-meta {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    gap: 18px;
+    margin-bottom: 10px;
   }
-  .stat-label {
-    font-size: 34px;
-    font-weight: 700;
-    color: #eef2ff;
-  }
-  .stat-val {
-    font-size: 40px;
-    font-weight: 900;
-    color: #ffd46b;
-  }
+  .stat-lbl { font-size: 33px; font-weight: 700; color: #eef2ff; }
+  .stat-v { font-size: 38px; font-weight: 900; color: #ffd363; }
   .stat-track {
-    width: 100%;
-    height: 36px;
+    width: 100%; height: 30px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.10);
     overflow: hidden;
-    padding: 4px;
+    padding: 3px;
   }
-  .stat-fill {
+  .stat-bar {
     height: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #ff1e38 0%, #ff7a33 55%, #ffd46b 100%);
-    box-shadow: 0 0 22px rgba(255, 184, 51, 0.6);
+    background: linear-gradient(90deg, #ff223d 0%, #ff8533 55%, #ffd363 100%);
   }
-  .stat-row:nth-child(2n) .stat-fill {
-    background: linear-gradient(90deg, #00d2ff 0%, #3a7bd5 100%);
-    box-shadow: 0 0 22px rgba(0, 210, 255, 0.55);
+  .stat-row:nth-child(2n) .stat-bar {
+    background: linear-gradient(90deg, #00c6ff 0%, #3a7bd5 100%);
   }
 
-  /* Scene 2: Quote */
-  .quote-wrap {
-    position: absolute;
-    top: 410px;
-    left: 60px;
-    right: 60px;
-    bottom: 290px;
+  .s3-wrap {
+    height: 100%;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 34px;
+    gap: 30px;
   }
-  .quote-card {
-    position: relative;
-    padding: 54px 48px 50px;
-    border-radius: 34px;
-    background: linear-gradient(145deg, rgba(15, 20, 38, 0.90) 0%, rgba(10, 13, 24, 0.84) 100%);
-    border: 2px solid rgba(246, 196, 83, 0.45);
-    border-right: 12px solid #ff1e38;
-    backdrop-filter: blur(22px);
-    box-shadow: 0 28px 65px rgba(0, 0, 0, 0.6);
-  }
-  .quote-mark {
-    position: absolute;
-    top: 12px;
-    left: 36px;
-    font-size: 130px;
-    font-weight: 900;
-    line-height: 1;
-    color: rgba(246, 196, 83, 0.22);
-  }
-  .quote-speaker {
-    display: inline-block;
-    padding: 10px 26px;
-    border-radius: 14px;
-    background: rgba(255, 30, 56, 0.18);
-    border: 1.5px solid rgba(255, 30, 56, 0.65);
-    color: #ffd46b;
-    font-size: 36px;
-    font-weight: 800;
-    margin-bottom: 30px;
-  }
-  .quote-body {
-    font-size: 48px;
-    font-weight: 800;
-    line-height: 1.62;
-    color: #ffffff;
-    min-height: 240px;
-  }
-
-  /* Scene 3: CTA Engagement */
-  .cta-wrap {
-    position: absolute;
-    top: 520px;
-    left: 64px;
-    right: 64px;
-  }
-  .cta-card {
-    padding: 56px 48px;
-    border-radius: 38px;
-    background: linear-gradient(155deg, rgba(14, 20, 38, 0.92) 0%, rgba(9, 12, 24, 0.88) 100%);
-    border: 2.5px solid rgba(246, 196, 83, 0.65);
-    backdrop-filter: blur(24px);
-    box-shadow: 0 32px 80px rgba(0, 0, 0, 0.68), 0 0 50px rgba(246, 196, 83, 0.16);
-    text-align: center;
-    display: flex;
-    flex-direction: column;
+  .s3-badge {
+    display: inline-flex;
     align-items: center;
-    gap: 34px;
-  }
-  .cta-eyebrow {
-    padding: 10px 30px;
-    border-radius: 999px;
-    background: rgba(246, 196, 83, 0.18);
-    border: 1.5px solid rgba(246, 196, 83, 0.55);
-    color: #ffd46b;
+    gap: 12px;
+    align-self: flex-start;
+    padding: 12px 28px;
+    border-radius: 14px;
+    background: rgba(255, 211, 99, 0.18);
+    border: 1.5px solid rgba(255, 211, 99, 0.65);
+    color: #ffd363;
     font-size: 32px;
     font-weight: 800;
   }
-  .cta-question {
-    font-size: 48px;
-    font-weight: 900;
-    line-height: 1.55;
-    color: #ffffff;
-    min-height: 150px;
-  }
-  .cta-btn {
-    padding: 24px 62px;
-    border-radius: 999px;
-    background: linear-gradient(135deg, #ff1e38 0%, #b8091f 100%);
-    border: 2px solid rgba(255, 226, 148, 0.72);
-    box-shadow: 0 16px 44px rgba(255, 30, 56, 0.58);
-    font-size: 42px;
-    font-weight: 900;
-    color: #ffffff;
-    direction: ltr;
-  }
 
-  /* Broadcast Footer + Moving Ticker + Progress Bar */
-  .ticker-bar {
-    position: absolute;
-    bottom: 186px;
-    left: 0;
-    right: 0;
-    height: 54px;
-    background: rgba(200, 12, 34, 0.92);
-    border-top: 1.5px solid rgba(255, 224, 130, 0.55);
-    border-bottom: 1.5px solid rgba(255, 224, 130, 0.35);
-    overflow: hidden;
+  .s4-wrap {
+    height: 100%;
     display: flex;
-    align-items: center;
-    z-index: 22;
+    flex-direction: column;
+    justify-content: center;
   }
-  .ticker-track {
-    white-space: nowrap;
-    font-size: 26px;
-    font-weight: 800;
-    color: #ffffff;
-    will-change: transform;
-  }
-  .footer-bar {
-    position: absolute;
-    bottom: 12px;
-    left: 0;
-    right: 0;
-    height: 174px;
-    background: linear-gradient(180deg, rgba(10, 14, 26, 0.94) 0%, rgba(6, 9, 18, 0.98) 100%);
+  .cta-box {
+    padding: 50px 44px;
+    border-radius: 34px;
+    background: rgba(8, 12, 24, 0.90);
+    border: 2px solid rgba(255, 211, 99, 0.62);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.68), 0 0 46px rgba(255, 211, 99, 0.16);
+    text-align: center;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 10px;
-    padding: 0 42px;
-    text-align: center;
-    z-index: 22;
+    gap: 30px;
   }
-  .footer-line1 {
-    font-size: 29px;
-    font-weight: 700;
-    color: #e8ecf8;
+  .cta-kicker {
+    padding: 10px 28px;
+    border-radius: 999px;
+    background: rgba(255, 34, 61, 0.22);
+    border: 1.5px solid rgba(255, 34, 61, 0.68);
+    color: #ffd363;
+    font-size: 30px;
+    font-weight: 800;
   }
-  .footer-line2 {
-    font-size: 38px;
+  .cta-q {
+    font-size: 46px;
     font-weight: 900;
-    color: #f6c453;
-    direction: ltr;
+    line-height: 1.55;
+    color: #ffffff;
+    min-height: 140px;
   }
-  .progress-wrap {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 12px;
-    background: #1b2136;
-    z-index: 25;
+  .vote-row {
+    width: 100%;
+    display: flex;
+    gap: 20px;
+    justify-content: center;
   }
-  .progress-fill {
-    height: 100%;
-    width: 0%;
-    background: linear-gradient(90deg, #ff1e38, #ffd46b);
-    box-shadow: 0 0 18px rgba(255, 212, 107, 0.85);
+  .vote-pill {
+    flex: 1;
+    padding: 20px 22px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1.5px solid rgba(255, 211, 99, 0.48);
+    font-size: 33px;
+    font-weight: 800;
+    color: #ffe8a3;
   }
-  .flash-overlay {
+  .cta-sub {
+    font-size: 28px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.80);
+  }
+
+  .flash-cut {
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle, rgba(255,255,255,0.92) 0%, rgba(255, 60, 80, 0.35) 100%);
+    background: radial-gradient(circle, rgba(255,255,255,0.72) 0%, rgba(255,34,61,0.22) 100%);
     opacity: 0;
-    z-index: 30;
+    z-index: 28;
     pointer-events: none;
   }
 </style>
 </head>
 <body>
 <div class="stage">
-  <div id="bgLayer" class="bg-layer"></div>
-  <div class="bg-grid"></div>
-  <div class="bg-glow-red"></div>
-  <div class="bg-glow-gold"></div>
-  <div class="bg-vignette"></div>
-  <canvas id="fxCanvas" width="1080" height="1920"></canvas>
+  <div id="bgPhoto" class="bg-photo"></div>
+  <div id="bgBeams" class="bg-studio-beams"></div>
+  <div class="scrim"></div>
 
-  <div class="top-laser"></div>
-  <div class="broadcast-header">
-    <div class="badge-pill">
-      <span id="liveDot" class="live-dot"></span>
-      <span id="badgeText"></span>
+  <div class="top-progress-bg"><div id="topProgress" class="top-progress-fill"></div></div>
+
+  <div class="editorial-header">
+    <div class="header-right">
+      <div class="badge-tag"><span id="liveDot" class="live-dot"></span><span id="badgeText"></span></div>
+      <div class="kicker-text" id="kickerText"></div>
     </div>
-    <div class="brand-chip">
-      <div class="eq-bars" id="eqBars">
-        <div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div><div class="eq-bar"></div>
-      </div>
-      <span class="brand-handle">@shirazlastnews</span>
-    </div>
+    <div class="brand-minimal">@shirazlastnews</div>
   </div>
 
-  <!-- Scene 1: Hook -->
-  <div id="scene1" class="scene">
-    <div class="hook-wrap">
-      <div class="hook-kicker" id="hookKicker">گزارش اختصاصی آخرین خبرهای شیراز</div>
-      <div class="hook-box" id="hookBox">
-        <div class="hook-title" id="hookTitle"></div>
-        <div class="hook-underline" id="hookLine"></div>
-      </div>
-      <div class="sub-pill" id="subPill"></div>
-    </div>
-  </div>
-
-  <!-- Persistent Mini Header -->
-  <div id="miniHeader" class="mini-header"></div>
-
-  <!-- Scene 2: Breaking / Stats / Quote -->
-  <div id="scene2" class="scene"></div>
-
-  <!-- Scene 3: CTA -->
-  <div id="scene3" class="scene">
-    <div class="cta-wrap">
-      <div class="cta-card" id="ctaCard">
-        <div class="cta-eyebrow">دیدگاه شما مهم است</div>
-        <div class="cta-question" id="ctaQuestion"></div>
-        <div class="cta-btn" id="ctaBtn">@shirazlastnews</div>
+  <div class="safe-stage">
+    <div id="scene1" class="scene">
+      <div class="s1-layout">
+        <div id="s1PhotoFrame" class="s1-photo-frame" style="display:none;">
+          <div id="s1PhotoInner" class="s1-photo-inner"></div>
+        </div>
+        <div id="heroStatPill" class="hero-stat-pill" style="display:none;"></div>
+        <div id="s1TitleBlock" class="s1-title-block">
+          <div id="s1Headline" class="s1-headline"></div>
+          <div id="s1AccentBar" class="s1-accent-bar"></div>
+        </div>
+        <div id="s1LeadBox" class="s1-lead-box"></div>
       </div>
     </div>
+
+    <div id="scene2" class="scene" style="display:none;"></div>
+
+    <div id="scene3" class="scene" style="display:none;">
+      <div class="s3-wrap">
+        <div class="topic-ribbon" id="s3Ribbon"></div>
+        <div class="s3-badge" id="s3Badge"></div>
+        <div class="editorial-panel gold-edge" id="s3Panel">
+          <div class="panel-big-text" id="s3Text"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="scene4" class="scene" style="display:none;">
+      <div class="s4-wrap">
+        <div class="cta-box" id="ctaBox">
+          <div class="cta-kicker">شما در کامنت بگویید</div>
+          <div class="cta-q" id="ctaQ"></div>
+          <div class="vote-row" id="voteRow"></div>
+          <div class="cta-sub">عدد گزینه را در کامنت بنویسید | پوشش لحظه‌ای در استوری‌ها</div>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <div class="ticker-bar">
-    <div class="ticker-track" id="tickerTrack"></div>
-  </div>
-  <div class="footer-bar">
-    <div class="footer-line1" id="footerLine1"></div>
-    <div class="footer-line2" id="footerLine2"></div>
-  </div>
-  <div class="progress-wrap"><div class="progress-fill" id="progressFill"></div></div>
-  <div class="flash-overlay" id="flashOverlay"></div>
+  <div id="flashCut" class="flash-cut"></div>
 </div>
 
 <script>
@@ -4309,296 +4353,214 @@ function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 function easeOutCubic(x) { const c = clamp(x, 0, 1); return 1 - Math.pow(1 - c, 3); }
 function easeOutBack(x) {
   const c = clamp(x, 0, 1);
-  const c1 = 1.45, c3 = c1 + 1;
+  const c1 = 1.35, c3 = c1 + 1;
   return 1 + c3 * Math.pow(c - 1, 3) + c1 * Math.pow(c - 1, 2);
 }
-
 function escapeHtml(s) {
-  return String(s || '')
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-
-function renderTypedHtml(fullStr, tStart, tEnd, t) {
+function renderTyped(fullStr, tStart, tEnd, t) {
   const chars = Array.from(String(fullStr || ''));
   if (!chars.length || t < tStart) return '';
   if (t >= tEnd) {
-    const showTailCursor = (t - tEnd) < 0.45 && (Math.floor(t * 9) % 2 === 0);
-    return escapeHtml(fullStr) + (showTailCursor ? '<span class="cursor"></span>' : '');
+    const blink = (t - tEnd) < 0.40 && (Math.floor(t * 9) % 2 === 0);
+    return escapeHtml(fullStr) + (blink ? '<span class="cursor"></span>' : '');
   }
   const p = clamp((t - tStart) / Math.max(0.05, tEnd - tStart), 0, 1);
   const count = Math.max(1, Math.floor(p * chars.length));
-  const slice = chars.slice(0, count).join('');
-  return escapeHtml(slice) + '<span class="cursor"></span>';
+  return escapeHtml(chars.slice(0, count).join('')) + '<span class="cursor"></span>';
 }
 
-// Initialize static DOM
-const bgLayer = document.getElementById('bgLayer');
-if (DATA.photo_uri) {
-  bgLayer.style.backgroundImage = `url("${DATA.photo_uri}")`;
-} else {
-  bgLayer.style.background = 'radial-gradient(circle at 70% 25%, #241432 0%, #0d1630 48%, #050812 100%)';
-}
-document.getElementById('badgeText').textContent = DATA.badge;
-document.getElementById('subPill').textContent = DATA.subtitle;
-document.getElementById('miniHeader').textContent = DATA.hook_title;
-document.getElementById('footerLine1').textContent = DATA.footer_line1;
-document.getElementById('footerLine2').textContent = DATA.footer_line2;
+const bgPhoto = document.getElementById('bgPhoto');
+const bgBeams = document.getElementById('bgBeams');
+const s1PhotoFrame = document.getElementById('s1PhotoFrame');
+const s1PhotoInner = document.getElementById('s1PhotoInner');
 
-if (DATA.hook_title.length > 42) {
-  document.getElementById('hookTitle').style.fontSize = '62px';
-}
-
-const tickerItem = `  ●  ${DATA.badge}: ${DATA.hook_title}  ●  پوشش لحظه‌ای اخبار ایران، شیراز و استان فارس  ●  @shirazlastnews  `;
-document.getElementById('tickerTrack').textContent = tickerItem.repeat(5);
-
-// Build Scene 2 DOM based on template
-const scene2 = document.getElementById('scene2');
-const faNums = ['۰۱', '۰۲', '۰۳', '۰۴'];
-
-if (DATA.template === 'stats' && DATA.chart_items.length >= 2) {
-  let rowsHtml = DATA.chart_items.map((ci, idx) => `
-    <div class="stat-row" id="statRow${idx}">
-      <div class="stat-meta">
-        <span class="stat-label">${escapeHtml(ci.label)}</span>
-        <span class="stat-val">${escapeHtml(ci.value_text)}</span>
-      </div>
-      <div class="stat-track"><div class="stat-fill" id="statFill${idx}" style="width:0%"></div></div>
-    </div>
-  `).join('');
-  const takeawayHtml = DATA.cards.length ? `
-    <div class="news-card gold-accent" id="statsTakeaway">
-      <div class="card-num">★</div>
-      <div class="card-text" id="statsTakeawayText"></div>
-      <div class="card-sheen" id="statsSheen"></div>
-    </div>
-  ` : '';
-  scene2.innerHTML = `<div class="stats-wrap"><div class="chart-panel" id="chartPanel">${rowsHtml}</div>${takeawayHtml}</div>`;
-} else if (DATA.template === 'quote') {
-  const noteHtml = DATA.cards.length ? `
-    <div class="news-card gold-accent" id="quoteNote">
-      <div class="card-num">۰۱</div>
-      <div class="card-text" id="quoteNoteText"></div>
-      <div class="card-sheen" id="quoteSheen"></div>
-    </div>
-  ` : '';
-  scene2.innerHTML = `
-    <div class="quote-wrap">
-      <div class="quote-card" id="quoteCard">
-        <div class="quote-mark">«</div>
-        <div class="quote-speaker">${escapeHtml(DATA.quote_speaker)}</div>
-        <div class="quote-body" id="quoteBody"></div>
-      </div>
-      ${noteHtml}
-    </div>
-  `;
-} else {
-  const cardsHtml = DATA.cards.map((_, idx) => `
-    <div class="news-card ${idx % 2 === 1 ? 'gold-accent' : ''}" id="bCard${idx}">
-      <div class="card-num">${faNums[idx] || '●'}</div>
-      <div class="card-text" id="bCardText${idx}"></div>
-      <div class="card-sheen" id="bSheen${idx}"></div>
-    </div>
-  `).join('');
-  scene2.innerHTML = `<div class="cards-stack">${cardsHtml}</div>`;
-}
-
-// Deterministic floating cinematic particles
-const fxCanvas = document.getElementById('fxCanvas');
-const ctx = fxCanvas.getContext('2d');
-const particles = [];
-let seed = 1337;
-function rand() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
-for (let i = 0; i < 42; i++) {
-  particles.push({
-    x: rand() * 1080,
-    y: rand() * 1920,
-    r: 1.8 + rand() * 4.2,
-    vy: 28 + rand() * 65,
-    vx: (rand() - 0.5) * 18,
-    gold: rand() > 0.35,
-    alpha: 0.16 + rand() * 0.42
-  });
-}
-
-function drawParticles(t) {
-  ctx.clearRect(0, 0, 1080, 1920);
-  for (const p of particles) {
-    const px = ((p.x + Math.sin(t * 0.9 + p.y * 0.01) * 28 + p.vx * t) % 1080 + 1080) % 1080;
-    const py = ((p.y - p.vy * t) % 1920 + 1920) % 1920;
-    const pulse = 0.65 + 0.35 * Math.sin(t * 2.8 + p.x);
-    ctx.beginPath();
-    ctx.arc(px, py, p.r, 0, Math.PI * 2);
-    ctx.fillStyle = p.gold
-      ? `rgba(255, 212, 107, ${(p.alpha * pulse).toFixed(3)})`
-      : `rgba(255, 45, 75, ${(p.alpha * pulse).toFixed(3)})`;
-    ctx.fill();
+if (DATA.has_video_bg) {
+  document.body.classList.add('has-video-bg');
+  bgPhoto.style.display = 'none';
+  bgBeams.style.display = 'none';
+  if (DATA.photo_uri) {
+    s1PhotoFrame.style.display = 'block';
+    s1PhotoInner.style.backgroundImage = `url("${DATA.photo_uri}")`;
   }
+} else if (DATA.photo_uri) {
+  bgPhoto.style.backgroundImage = `url("${DATA.photo_uri}")`;
+  bgBeams.style.opacity = '0.25';
+} else {
+  bgPhoto.style.display = 'none';
 }
 
-const eqBars = Array.from(document.querySelectorAll('.eq-bar'));
+document.getElementById('badgeText').textContent = DATA.badge;
+document.getElementById('kickerText').textContent = DATA.kicker;
+
+const heroStatPill = document.getElementById('heroStatPill');
+if (DATA.hero_stat) {
+  heroStatPill.style.display = 'inline-flex';
+  heroStatPill.textContent = DATA.hero_stat;
+}
+
+const s1Headline = document.getElementById('s1Headline');
+s1Headline.textContent = DATA.hook_title;
+if (DATA.hook_title.length > 38) s1Headline.style.fontSize = '54px';
+
+const scene2El = document.getElementById('scene2');
+if (DATA.template === 'stats' && DATA.chart_items.length >= 2) {
+  const heroBlock = DATA.hero_stat ? `<div class="stats-hero-num">${escapeHtml(DATA.hero_stat)}</div>` : '';
+  const rows = DATA.chart_items.map((ci, i) => `
+    <div class="stat-row" id="statRow${i}">
+      <div class="stat-meta"><span class="stat-lbl">${escapeHtml(ci.label)}</span><span class="stat-v">${escapeHtml(ci.value_text)}</span></div>
+      <div class="stat-track"><div class="stat-bar" id="statBar${i}" style="width:0%"></div></div>
+    </div>
+  `).join('');
+  scene2El.innerHTML = `
+    <div class="s2-wrap">
+      <div class="topic-ribbon">${escapeHtml(DATA.hook_title)}</div>
+      <div class="editorial-panel gold-edge" id="s2Panel">
+        ${heroBlock}
+        <div class="stat-list">${rows}</div>
+      </div>
+      <div class="s1-lead-box" id="s2StatsVerdict"></div>
+    </div>`;
+} else if (DATA.template === 'quote') {
+  scene2El.innerHTML = `
+    <div class="s2-wrap">
+      <div class="topic-ribbon">${escapeHtml(DATA.hook_title)}</div>
+      <div class="editorial-panel" id="s2Panel">
+        <div class="quote-glyph">«</div>
+        <div class="panel-eyebrow">${escapeHtml(DATA.quote_speaker)}</div>
+        <div class="panel-big-text" id="s2Typed"></div>
+      </div>
+    </div>`;
+} else {
+  scene2El.innerHTML = `
+    <div class="s2-wrap">
+      <div class="topic-ribbon">${escapeHtml(DATA.hook_title)}</div>
+      <div class="editorial-panel" id="s2Panel">
+        <div class="panel-eyebrow">${escapeHtml(DATA.scene2_title)}</div>
+        <div class="panel-big-text" id="s2Typed"></div>
+      </div>
+    </div>`;
+}
+
+document.getElementById('s3Ribbon').textContent = DATA.hook_title;
+document.getElementById('s3Badge').textContent = DATA.scene3_label;
+
+let mainQ = DATA.question;
+let voteOpts = [];
+const optMatch = DATA.question.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+if (optMatch) {
+  mainQ = optMatch[1].trim();
+  voteOpts = optMatch[2].split('|').map(x => x.trim()).filter(Boolean).slice(0, 2);
+}
+const voteRow = document.getElementById('voteRow');
+if (voteOpts.length === 2) {
+  voteRow.innerHTML = voteOpts.map((o, i) => `<div class="vote-pill" id="votePill${i}">${escapeHtml(o)}</div>`).join('');
+} else {
+  voteRow.innerHTML = `<div class="vote-pill" id="votePill0">۱: موافقم</div><div class="vote-pill" id="votePill1">۲: مخالفم</div>`;
+}
+
+const topProgress = document.getElementById('topProgress');
+const liveDot = document.getElementById('liveDot');
+const flashCut = document.getElementById('flashCut');
 const scene1El = document.getElementById('scene1');
 const scene3El = document.getElementById('scene3');
-const miniHdr = document.getElementById('miniHeader');
-const hookBox = document.getElementById('hookBox');
-const hookTitleEl = document.getElementById('hookTitle');
-const hookLineEl = document.getElementById('hookLine');
-const subPillEl = document.getElementById('subPill');
-const hookKickerEl = document.getElementById('hookKicker');
-const ctaCardEl = document.getElementById('ctaCard');
-const ctaQEl = document.getElementById('ctaQuestion');
-const ctaBtnEl = document.getElementById('ctaBtn');
-const tickerEl = document.getElementById('tickerTrack');
-const progEl = document.getElementById('progressFill');
-const flashEl = document.getElementById('flashOverlay');
-const liveDot = document.getElementById('liveDot');
+const scene4El = document.getElementById('scene4');
+const s1LeadBox = document.getElementById('s1LeadBox');
+const s1AccentBar = document.getElementById('s1AccentBar');
+const s3Panel = document.getElementById('s3Panel');
+const s3Text = document.getElementById('s3Text');
+const ctaBox = document.getElementById('ctaBox');
+const ctaQ = document.getElementById('ctaQ');
 
 window.setTime = function(t) {
-  const dur = DATA.duration;
-  const prog = clamp(t / dur, 0, 1);
-
-  // Progress bar + Ticker + Equalizer + Live dot
-  progEl.style.width = `${(prog * 100).toFixed(2)}%`;
-  tickerEl.style.transform = `translateX(${(t * 145).toFixed(1)}px)`;
+  const prog = clamp(t / DATA.duration, 0, 1);
+  topProgress.style.width = `${(prog * 100).toFixed(2)}%`;
   liveDot.style.opacity = (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 7.5))).toFixed(2);
-  eqBars.forEach((b, i) => {
-    const h = 8 + 20 * (0.5 + 0.5 * Math.sin(t * (7 + i * 2.1) + i * 1.3));
-    b.style.height = `${h.toFixed(1)}px`;
-  });
 
-  // Background Ken Burns + Depth Blur
-  const zoom = 1.03 + 0.14 * prog;
-  const panX = Math.sin(prog * Math.PI) * 18;
-  const blurPx = t < 3.2 ? 2.5 : (t < 3.6 ? 2.5 + 11.5 * ((t - 3.2) / 0.4) : 14);
-  bgLayer.style.transform = `scale(${zoom.toFixed(4)}) translateX(${panX.toFixed(1)}px)`;
-  bgLayer.style.filter = `blur(${blurPx.toFixed(1)}px) brightness(${t < 3.3 ? 0.72 : 0.48}) contrast(1.08)`;
+  if (!DATA.has_video_bg && DATA.photo_uri) {
+    const zoom = 1.04 + 0.14 * prog;
+    const panX = Math.sin(prog * Math.PI) * 20;
+    const blur = t < 2.75 ? 0 : (t < 3.15 ? ((t - 2.75) / 0.40) * 10 : 10);
+    const bright = t < 2.75 ? 0.90 : 0.52;
+    bgPhoto.style.transform = `scale(${zoom.toFixed(4)}) translateX(${panX.toFixed(1)}px)`;
+    bgPhoto.style.filter = `blur(${blur.toFixed(1)}px) brightness(${bright}) contrast(1.06)`;
+  }
 
-  drawParticles(t);
+  if (DATA.has_video_bg && DATA.photo_uri && t < 3.0) {
+    const z1 = 1.0 + 0.08 * clamp(t / 2.9, 0, 1);
+    s1PhotoInner.style.transform = `scale(${z1.toFixed(4)})`;
+  }
 
-  // Transition Flash bursts
   let flash = 0;
-  if (t < 0.24) flash = Math.max(flash, (1 - t / 0.24) * 0.52);
-  if (t >= 3.32 && t < 3.62) flash = Math.max(flash, Math.sin(((t - 3.32) / 0.30) * Math.PI) * 0.42);
-  if (t >= 10.72 && t < 11.02) flash = Math.max(flash, Math.sin(((t - 10.72) / 0.30) * Math.PI) * 0.46);
-  flashEl.style.opacity = flash.toFixed(3);
+  for (const ct of [2.90, 6.40, 9.10]) {
+    if (Math.abs(t - ct) < 0.14) {
+      flash = Math.max(flash, (1 - Math.abs(t - ct) / 0.14) * 0.36);
+    }
+  }
+  flashCut.style.opacity = flash.toFixed(3);
 
-  // Scene 1: 0.0 -> 3.45
-  if (t < 3.55) {
+  if (t < 2.95) {
     scene1El.style.display = 'block';
-    const fadeOut = t < 3.05 ? 1 : clamp((3.45 - t) / 0.40, 0, 1);
-    const pKicker = easeOutCubic(t / 0.40);
-    const pBox = easeOutBack(t / 0.55);
-    const pLine = easeOutCubic((t - 0.35) / 1.3);
-    const pSub = easeOutCubic((t - 1.92) / 0.52);
-
-    scene1El.style.opacity = fadeOut.toFixed(3);
-    hookKickerEl.style.opacity = pKicker.toFixed(3);
-    hookKickerEl.style.transform = `translateY(${((1 - pKicker) * 30).toFixed(1)}px)`;
-
-    hookBox.style.opacity = clamp(pBox, 0, 1).toFixed(3);
-    hookBox.style.transform = `translateY(${((1 - pBox) * 75).toFixed(1)}px) scale(${(0.92 + 0.08 * pBox).toFixed(4)})`;
-    hookTitleEl.innerHTML = renderTypedHtml(DATA.hook_title, 0.25, 1.85, t);
-    hookLineEl.style.width = `${(pLine * 100).toFixed(1)}%`;
-
-    subPillEl.style.opacity = pSub.toFixed(3);
-    subPillEl.style.transform = `translateY(${((1 - pSub) * 48).toFixed(1)}px)`;
+    const fade1 = t < 2.65 ? 1 : clamp((2.90 - t) / 0.25, 0, 1);
+    scene1El.style.opacity = fade1.toFixed(3);
+    const pBar = easeOutCubic(0.35 + (t / 1.1) * 0.65);
+    s1AccentBar.style.width = `${(pBar * 100).toFixed(1)}%`;
+    s1LeadBox.innerHTML = renderTyped(DATA.hook_lead, 0.18, 1.85, t);
   } else {
     scene1El.style.display = 'none';
   }
 
-  // Persistent Mini Header: 3.4 -> 14.0
-  if (t >= 3.35) {
-    miniHdr.style.display = 'block';
-    const pHdr = easeOutCubic((t - 3.35) / 0.45);
-    miniHdr.style.opacity = pHdr.toFixed(3);
-    miniHdr.style.transform = `translateY(${((1 - pHdr) * -36).toFixed(1)}px)`;
-  } else {
-    miniHdr.style.display = 'none';
-  }
-
-  // Scene 2: 3.4 -> 10.85
-  if (t >= 3.35 && t < 10.95) {
-    scene2.style.display = 'block';
-    const fadeOut2 = t < 10.35 ? 1 : clamp((10.85 - t) / 0.50, 0, 1);
-    scene2.style.opacity = fadeOut2.toFixed(3);
-
+  if (t >= 2.88 && t < 6.45) {
+    scene2El.style.display = 'block';
+    const fade2 = t < 6.12 ? 1 : clamp((6.40 - t) / 0.28, 0, 1);
+    scene2El.style.opacity = fade2.toFixed(3);
+    const pIn = easeOutBack((t - 2.90) / 0.45);
+    const s2Panel = document.getElementById('s2Panel');
+    if (s2Panel) {
+      s2Panel.style.opacity = clamp(pIn, 0, 1).toFixed(3);
+      s2Panel.style.transform = `translateY(${((1 - pIn) * 55).toFixed(1)}px)`;
+    }
     if (DATA.template === 'stats' && DATA.chart_items.length >= 2) {
-      const pPanel = easeOutCubic((t - 3.45) / 0.50);
-      const cp = document.getElementById('chartPanel');
-      cp.style.opacity = pPanel.toFixed(3);
-      cp.style.transform = `translateY(${((1 - pPanel) * 55).toFixed(1)}px)`;
-
       DATA.chart_items.forEach((ci, idx) => {
-        const pBar = easeOutCubic((t - (3.75 + idx * 0.70)) / 0.90);
-        const row = document.getElementById(`statRow${idx}`);
-        const fill = document.getElementById(`statFill${idx}`);
-        if (row && fill) {
-          row.style.opacity = clamp(pBar * 1.4, 0, 1).toFixed(3);
-          fill.style.width = `${(ci.percent * pBar).toFixed(1)}%`;
-        }
+        const pb = easeOutCubic((t - (3.12 + idx * 0.42)) / 0.78);
+        const bar = document.getElementById(`statBar${idx}`);
+        if (bar) bar.style.width = `${(ci.percent * pb).toFixed(1)}%`;
       });
-
-      const tk = document.getElementById('statsTakeaway');
-      if (tk && DATA.cards.length) {
-        const pTk = easeOutBack((t - 7.10) / 0.55);
-        tk.style.opacity = clamp(pTk, 0, 1).toFixed(3);
-        tk.style.transform = `translateY(${((1 - pTk) * 65).toFixed(1)}px)`;
-        document.getElementById('statsTakeawayText').innerHTML = renderTypedHtml(DATA.cards[0], 7.25, 9.10, t);
-        const sh = document.getElementById('statsSheen');
-        const pSh = clamp((t - 7.45) / 0.85, 0, 1);
-        sh.style.left = `${(-260 + pSh * 1450).toFixed(0)}px`;
-      }
-    } else if (DATA.template === 'quote') {
-      const qc = document.getElementById('quoteCard');
-      const pQ = easeOutBack((t - 3.55) / 0.55);
-      qc.style.opacity = clamp(pQ, 0, 1).toFixed(3);
-      qc.style.transform = `translateY(${((1 - pQ) * 60).toFixed(1)}px) scale(${(0.95 + 0.05 * pQ).toFixed(4)})`;
-      document.getElementById('quoteBody').innerHTML = renderTypedHtml(DATA.quote_text, 3.85, 6.80, t);
-
-      const qn = document.getElementById('quoteNote');
-      if (qn && DATA.cards.length) {
-        const pN = easeOutBack((t - 7.25) / 0.55);
-        qn.style.opacity = clamp(pN, 0, 1).toFixed(3);
-        qn.style.transform = `translateX(${((1 - pN) * 140).toFixed(1)}px)`;
-        document.getElementById('quoteNoteText').innerHTML = renderTypedHtml(DATA.cards[0], 7.40, 9.15, t);
-        const sh = document.getElementById('quoteSheen');
-        const pSh = clamp((t - 7.55) / 0.85, 0, 1);
-        sh.style.left = `${(-260 + pSh * 1450).toFixed(0)}px`;
-      }
+      const sv = document.getElementById('s2StatsVerdict');
+      if (sv) sv.innerHTML = renderTyped(DATA.scene2_text, 4.35, 5.85, t);
     } else {
-      const cardStarts = [3.60, 5.65, 7.70];
-      const typeStarts = [3.75, 5.80, 7.85];
-      const typeEnds = [5.10, 7.15, 9.35];
-      DATA.cards.forEach((cTxt, idx) => {
-        const el = document.getElementById(`bCard${idx}`);
-        const tx = document.getElementById(`bCardText${idx}`);
-        const sh = document.getElementById(`bSheen${idx}`);
-        if (!el || !tx) return;
-        const pC = easeOutBack((t - cardStarts[idx]) / 0.52);
-        el.style.opacity = clamp(pC, 0, 1).toFixed(3);
-        el.style.transform = `translateX(${((1 - pC) * 180).toFixed(1)}px)`;
-        tx.innerHTML = renderTypedHtml(cTxt, typeStarts[idx], typeEnds[idx], t);
-        if (sh) {
-          const pSh = clamp((t - (cardStarts[idx] + 0.35)) / 0.85, 0, 1);
-          sh.style.left = `${(-260 + pSh * 1450).toFixed(0)}px`;
-        }
-      });
+      const targetStr = DATA.template === 'quote' ? DATA.quote_text : DATA.scene2_text;
+      const el = document.getElementById('s2Typed');
+      if (el) el.innerHTML = renderTyped(targetStr, 3.12, 5.45, t);
     }
   } else {
-    scene2.style.display = 'none';
+    scene2El.style.display = 'none';
   }
 
-  // Scene 3: CTA (10.75 -> 14.0)
-  if (t >= 10.72) {
+  if (t >= 6.38 && t < 9.15) {
     scene3El.style.display = 'block';
-    const pCta = easeOutBack((t - 10.75) / 0.58);
-    ctaCardEl.style.opacity = clamp(pCta, 0, 1).toFixed(3);
-    ctaCardEl.style.transform = `translateY(${((1 - pCta) * 90).toFixed(1)}px) scale(${(0.92 + 0.08 * pCta).toFixed(4)})`;
-    ctaQEl.innerHTML = renderTypedHtml(DATA.question, 11.00, 12.45, t);
-    const pulse = 1.0 + 0.035 * Math.sin((t - 10.75) * 6.5);
-    ctaBtnEl.style.transform = `scale(${pulse.toFixed(4)})`;
+    const fade3 = t < 8.82 ? 1 : clamp((9.10 - t) / 0.28, 0, 1);
+    scene3El.style.opacity = fade3.toFixed(3);
+    const p3 = easeOutBack((t - 6.40) / 0.45);
+    s3Panel.style.opacity = clamp(p3, 0, 1).toFixed(3);
+    s3Panel.style.transform = `translateX(${((1 - p3) * 120).toFixed(1)}px)`;
+    s3Text.innerHTML = renderTyped(DATA.scene3_text, 6.62, 8.42, t);
   } else {
     scene3El.style.display = 'none';
+  }
+
+  if (t >= 9.08) {
+    scene4El.style.display = 'block';
+    const p4 = easeOutBack((t - 9.10) / 0.46);
+    ctaBox.style.opacity = clamp(p4, 0, 1).toFixed(3);
+    ctaBox.style.transform = `translateY(${((1 - p4) * 65).toFixed(1)}px) scale(${(0.94 + 0.06 * p4).toFixed(4)})`;
+    ctaQ.innerHTML = renderTyped(mainQ, 9.28, 10.42, t);
+    const pVotes = easeOutCubic((t - 10.15) / 0.40);
+    voteRow.style.opacity = pVotes.toFixed(3);
+    voteRow.style.transform = `translateY(${((1 - pVotes) * 24).toFixed(1)}px)`;
+  } else {
+    scene4El.style.display = 'none';
   }
 };
 
@@ -4611,117 +4573,120 @@ window.setTime(0);
 def render_viral_mg_video_mp4(script, photo_url=""):
     W, H = 1080, 1920
     FPS = 24
-    DURATION_SEC = 14
-    TOTAL_FRAMES = FPS * DURATION_SEC
+    DURATION_SEC = 11.5
+    TOTAL_FRAMES = int(FPS * DURATION_SEC)
 
     try:
         from playwright.sync_api import sync_playwright
     except Exception as e:
         print("[ViralMG] Playwright is not installed:", e)
-        return None
+        return None, {"video_bg": False, "photo_src": ""}
 
     tpl = script.get("template", "breaking")
-    badge_txt = strip_emojis_for_image(script.get("badge", "فوری")) or "فوری"
-    hook_txt = strip_emojis_for_image(to_fa_digits(script.get("hook_title", "")))
-    sub_txt = strip_emojis_for_image(to_fa_digits(script.get("subtitle", ""))) or "جزئیات مهم این خبر را ببینید"
-    cards = [strip_emojis_for_image(to_fa_digits(c)) for c in (script.get("cards") or [])[:3] if str(c).strip()]
-    chart_items = []
-    for ci in (script.get("chart_items") or [])[:4]:
-        chart_items.append({
-            "label": strip_emojis_for_image(to_fa_digits(ci.get("label", ""))),
-            "value_text": strip_emojis_for_image(to_fa_digits(ci.get("value_text", ""))),
-            "percent": max(20, min(100, int(ci.get("percent", 70))))
-        })
-    q_speaker = strip_emojis_for_image(to_fa_digits(script.get("quote_speaker", ""))) or "گزارش ویژه"
-    q_text = strip_emojis_for_image(to_fa_digits(script.get("quote_text", ""))) or (cards[0] if cards else hook_txt)
-    question_txt = strip_emojis_for_image(to_fa_digits(script.get("question", ""))) or "نظر شما چیست؟ (۱: موافق | ۲: مخالف)"
-
-    bot_parts = [p.strip() for p in DEFAULT_REEL_BOTTOM.split("|", 1)] if "|" in DEFAULT_REEL_BOTTOM else [DEFAULT_REEL_BOTTOM, "@shirazlastnews"]
-    footer_l1 = bot_parts[0]
-    footer_l2 = bot_parts[1] if len(bot_parts) > 1 else "@shirazlastnews"
-
-    photo_uri = _fetch_photo_as_data_uri(photo_url)
+    photo_uri, photo_src = _fetch_subject_photo_data_uri(
+        photo_url=photo_url,
+        subject_query=script.get("subject_query", "")
+    )
     local_font_css = _find_local_vazirmatn_data_uri()
 
-    scene_data = {
-        "duration": DURATION_SEC,
-        "template": tpl,
-        "badge": badge_txt,
-        "hook_title": hook_txt,
-        "subtitle": sub_txt,
-        "cards": cards,
-        "chart_items": chart_items,
-        "quote_speaker": q_speaker,
-        "quote_text": q_text,
-        "question": question_txt,
-        "footer_line1": footer_l1,
-        "footer_line2": footer_l2,
-        "photo_uri": photo_uri,
-    }
-
-    # Build frame-accurate SFX timeline matching JS typewriter & transitions
-    boom_times = [0.05, 10.75]
-    whoosh_times = [1.92, 3.35]
-    type_windows = [(0.25, 1.85, len(hook_txt)), (11.00, 12.45, len(question_txt))]
-
-    if tpl == "stats" and len(chart_items) >= 2:
-        for i in range(len(chart_items)):
-            whoosh_times.append(3.75 + i * 0.70)
-        if cards:
-            whoosh_times.append(7.10)
-            type_windows.append((7.25, 9.10, len(cards[0])))
-    elif tpl == "quote":
-        whoosh_times.append(3.55)
-        type_windows.append((3.85, 6.80, len(q_text)))
-        if cards:
-            whoosh_times.append(7.25)
-            type_windows.append((7.40, 9.15, len(cards[0])))
-    else:
-        c_starts = [3.60, 5.65, 7.70]
-        t_starts = [3.75, 5.80, 7.85]
-        t_ends = [5.10, 7.15, 9.35]
-        for i, c_txt in enumerate(cards[:3]):
-            whoosh_times.append(c_starts[i])
-            type_windows.append((t_starts[i], t_ends[i], len(c_txt)))
-
-    safe_json = json.dumps(scene_data, ensure_ascii=False).replace("</", "<\\/")
-    html_code = (
-        CINEMATIC_NEWS_HTML_TEMPLATE
-        .replace("__LOCAL_FONT_CSS__", local_font_css)
-        .replace("__SCENE_DATA_JSON__", safe_json)
-    )
-
     with tempfile.TemporaryDirectory() as tmpdir:
-        html_path = os.path.join(tmpdir, "scene.html")
+        bg_mp4 = os.path.join(tmpdir, "pixabay_bg.mp4")
+        has_video_bg = _fetch_pixabay_video_mp4(script.get("video_query", ""), bg_mp4)
+
+        scene3_txt = script.get("scene3_text") or script.get("scene2_text") or script.get("hook_lead")
+        scene_data = {
+            "duration": DURATION_SEC,
+            "has_video_bg": has_video_bg,
+            "photo_uri": photo_uri,
+            "template": tpl,
+            "badge": script.get("badge", "فوری"),
+            "kicker": script.get("kicker", "گزارش ویژه خبری"),
+            "hero_stat": script.get("hero_stat", ""),
+            "hook_title": script.get("hook_title", ""),
+            "hook_lead": script.get("hook_lead", ""),
+            "scene2_title": script.get("scene2_title", "جزئیات اصلی"),
+            "scene2_text": script.get("scene2_text", ""),
+            "scene3_label": script.get("scene3_label", "نکته کلیدی"),
+            "scene3_text": scene3_txt,
+            "chart_items": script.get("chart_items") or [],
+            "quote_speaker": script.get("quote_speaker", ""),
+            "quote_text": script.get("quote_text", ""),
+            "question": script.get("question", ""),
+        }
+
+        cut_times = [2.90, 6.40, 9.10]
+        type_windows = [
+            (0.18, 1.85, len(scene_data["hook_lead"])),
+            (6.62, 8.42, len(scene_data["scene3_text"])),
+            (9.28, 10.42, len(scene_data["question"])),
+        ]
+        if tpl == "stats" and len(scene_data["chart_items"]) >= 2:
+            type_windows.append((4.35, 5.85, len(scene_data["scene2_text"])))
+        elif tpl == "quote":
+            type_windows.append((3.12, 5.45, len(scene_data["quote_text"])))
+        else:
+            type_windows.append((3.12, 5.45, len(scene_data["scene2_text"])))
+
+        safe_json = json.dumps(scene_data, ensure_ascii=False).replace("</", "<\\/")
+        html_code = (
+            EDITORIAL_V2_HTML_TEMPLATE
+            .replace("__LOCAL_FONT_CSS__", local_font_css)
+            .replace("__SCENE_DATA_JSON__", safe_json)
+        )
+
+        html_path = os.path.join(tmpdir, "editorial_v2.html")
         sfx_path = os.path.join(tmpdir, "sfx.wav")
-        out_mp4 = os.path.join(tmpdir, "viral_mg.mp4")
+        out_mp4 = os.path.join(tmpdir, "viral_mg_v2.mp4")
 
         with open(html_path, "w", encoding="utf-8") as f:
             f.write(html_code)
 
-        _build_cinematic_sfx_wav(sfx_path, DURATION_SEC, type_windows, boom_times, whoosh_times)
+        _build_editorial_sfx_wav(sfx_path, tmpdir, DURATION_SEC, type_windows, cut_times)
         has_bg_music = os.path.exists("news_bg.mp3") and os.path.getsize("news_bg.mp3") > 2000
 
-        cmd = [
-            "ffmpeg", "-y", "-loglevel", "error",
-            "-f", "image2pipe", "-vcodec", "mjpeg", "-r", str(FPS), "-i", "-",
-            "-i", sfx_path,
-        ]
-        if has_bg_music:
-            cmd += ["-stream_loop", "-1", "-i", "news_bg.mp3"]
-            cmd += [
-                "-filter_complex",
-                f"[1:a]volume=0.95[sfx];[2:a]afade=t=in:st=0:d=0.6,afade=t=out:st={DURATION_SEC - 1.6:.2f}:d=1.6,volume=0.36[bg];[sfx][bg]amix=inputs=2:duration=first:dropout_transition=0,alimiter=limit=0.95[aout]",
-                "-map", "0:v:0", "-map", "[aout]",
+        if has_video_bg:
+            cmd = [
+                "ffmpeg", "-y", "-loglevel", "error",
+                "-stream_loop", "-1", "-i", bg_mp4,
+                "-f", "image2pipe", "-vcodec", "png", "-r", str(FPS), "-i", "-",
+                "-i", sfx_path,
             ]
+            v_filter = (
+                f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,"
+                f"crop={W}:{H},fps={FPS},eq=brightness=-0.06:contrast=1.08:saturation=0.92[bg];"
+                f"[bg][1:v]overlay=0:0:shortest=1,format=yuv420p[vout]"
+            )
+            if has_bg_music:
+                cmd += ["-stream_loop", "-1", "-i", "news_bg.mp3"]
+                a_filter = (
+                    f"[2:a]volume=0.88[sfx];"
+                    f"[3:a]afade=t=in:st=0:d=0.45,afade=t=out:st={DURATION_SEC - 1.5:.2f}:d=1.5,volume=0.48[bga];"
+                    f"[sfx][bga]amix=inputs=2:duration=first:dropout_transition=0,alimiter=limit=0.95[aout]"
+                )
+                cmd += ["-filter_complex", f"{v_filter};{a_filter}", "-map", "[vout]", "-map", "[aout]"]
+            else:
+                cmd += ["-filter_complex", v_filter, "-map", "[vout]", "-map", "2:a:0"]
         else:
-            cmd += ["-map", "0:v:0", "-map", "1:a:0"]
+            cmd = [
+                "ffmpeg", "-y", "-loglevel", "error",
+                "-f", "image2pipe", "-vcodec", "mjpeg", "-r", str(FPS), "-i", "-",
+                "-i", sfx_path,
+            ]
+            if has_bg_music:
+                cmd += ["-stream_loop", "-1", "-i", "news_bg.mp3"]
+                cmd += [
+                    "-filter_complex",
+                    f"[1:a]volume=0.88[sfx];[2:a]afade=t=in:st=0:d=0.45,afade=t=out:st={DURATION_SEC - 1.5:.2f}:d=1.5,volume=0.48[bga];[sfx][bga]amix=inputs=2:duration=first:dropout_transition=0,alimiter=limit=0.95[aout]",
+                    "-map", "0:v:0", "-map", "[aout]",
+                ]
+            else:
+                cmd += ["-map", "0:v:0", "-map", "1:a:0"]
 
         cmd += [
             "-c:v", "libx264", "-preset", "fast", "-crf", "21",
             "-pix_fmt", "yuv420p", "-movflags", "+faststart",
             "-c:a", "aac", "-b:a", "160k",
-            "-t", str(DURATION_SEC), out_mp4
+            "-t", f"{DURATION_SEC:.2f}", out_mp4
         ]
 
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -4741,56 +4706,69 @@ def render_viral_mg_video_mp4(script, photo_url=""):
                 for f_idx in range(TOTAL_FRAMES):
                     t_sec = f_idx / FPS
                     page.evaluate("t => window.setTime(t)", t_sec)
-                    jpg_bytes = page.screenshot(type="jpeg", quality=92)
-                    proc.stdin.write(jpg_bytes)
+                    if has_video_bg:
+                        frame_bytes = page.screenshot(type="png", omit_background=True)
+                    else:
+                        frame_bytes = page.screenshot(type="jpeg", quality=92)
+                    proc.stdin.write(frame_bytes)
 
                 browser.close()
 
             proc.stdin.close()
             err_msg = proc.stderr.read().decode("utf-8", errors="ignore")
-            proc.wait(timeout=120)
+            proc.wait(timeout=140)
             if proc.returncode != 0:
-                print("[ViralMG] FFmpeg error:", err_msg[:350])
-                return None
+                print("[ViralMG v2] FFmpeg error:", err_msg[:350])
+                return None, {"video_bg": has_video_bg, "photo_src": photo_src}
             if os.path.exists(out_mp4) and os.path.getsize(out_mp4) > 25000:
                 with open(out_mp4, "rb") as f:
-                    return f.read()
+                    return f.read(), {"video_bg": has_video_bg, "photo_src": photo_src}
         except Exception as e:
-            print("[ViralMG] Cinematic render error:", e)
+            print("[ViralMG v2] Render error:", e)
             try:
                 proc.kill()
             except Exception:
                 pass
-    return None
+    return None, {"video_bg": has_video_bg, "photo_src": photo_src}
 
 
 def produce_and_send_viral_mg(chat_id, news_text, source_fa="", photo_url=""):
-    send_menu_keyboard(chat_id, "🎬 در حال تحلیل خبر با هوش مصنوعی و رندر موشن‌گرافیک ۱۴ ثانیه‌ای اختصاصی...\n⏳ (حدود ۲۰ تا ۳۰ ثانیه زمان می‌برد)")
+    send_menu_keyboard(chat_id, "🎬 در حال تحلیل خبر، دریافت تصویر/ویدیوی HD و رندر موشن‌گرافیک استودیویی (v2)...\n⏳ (حدود ۴۰ تا ۶۰ ثانیه زمان می‌برد)")
     script = generate_viral_mg_script(news_text, source_fa=source_fa)
     if not script:
         send_menu_keyboard(chat_id, "⚠ ارتباط با هوش مصنوعی Gemini برای ساخت سناریوی موشن‌گرافیک برقرار نشد.")
         return
 
-    mp4_bytes = render_viral_mg_video_mp4(script, photo_url=photo_url)
+    mp4_bytes, info = render_viral_mg_video_mp4(script, photo_url=photo_url)
     if not mp4_bytes:
-        send_menu_keyboard(chat_id, "⚠ خطا در رندر نهایی موشن‌گرافیک با FFmpeg.")
+        send_menu_keyboard(chat_id, "⚠ خطا در رندر نهایی موشن‌گرافیک.")
         return
 
     tpl_names = {
-        "breaking": "خبر فوری ۳ صحنه‌ای",
-        "stats": "شوک عددی و نمودار متحرک",
-        "quote": "بیانیه و نقل‌قول کوبنده",
+        "breaking": "مجله‌ای خبری (۳ صحنه بدون تکرار)",
+        "stats": "شوک عددی و نمودار زنده",
+        "quote": "نقل‌قول و بیانیه استودیویی",
     }
+    media_status = []
+    if info.get("video_bg"):
+        media_status.append("🎥 ویدیوی HD از Pixabay")
+    if info.get("photo_src") == "post":
+        media_status.append("🖼 عکس اصلی خبر")
+    elif info.get("photo_src") == "wiki":
+        media_status.append("🖼 عکس سوژه از ویکی‌مدیا")
+    media_line = " + ".join(media_status) if media_status else "🎨 پس‌زمینه استودیویی"
+
     vid_cap = (
-        f"✨ موشن‌گرافیک وایرال آماده انتشار شد!\n"
-        f"🎨 قالب انتخابی هوش مصنوعی: {tpl_names.get(script['template'], 'خبر فوری')}\n"
-        f"🔴 برچسب: {script['badge']} | 📰 تیتر: {script['hook_title']}\n"
+        f"✨ موشن‌گرافیک استودیویی (v2) آماده انتشار شد!\n"
+        f"🎨 قالب: {tpl_names.get(script['template'], 'مجله‌ای خبری')}\n"
+        f"🎞 تصویرسازی: {media_line}\n"
+        f"🔴 {script['badge']} | 📰 {script['hook_title']}\n"
         f"👇 کپشن ۶ بخشی آماده کپی دقیقاً در پیام بعدی ارسال شد."
     )
     send_telegram_video(chat_id, mp4_bytes, caption=vid_cap)
     if script.get("caption"):
         send_telegram_plain_text(chat_id, script["caption"])
-
+        
 
 def handle_callback_query(chat_id, message_id, cb_id, data, state):
     footer = state.get("footer_text", DEFAULT_FOOTER)
