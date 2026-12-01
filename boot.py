@@ -3512,9 +3512,17 @@ def _clean_editorial_text(text):
     return s.strip(" /|-")
 
 
+LAST_GEMINI_MG_ERROR = {"msg": ""}
+
+
 def generate_viral_mg_script(news_text, source_fa=""):
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip() or GEMINI_API_KEY
     clean_input = (news_text or "").strip()
-    if not GEMINI_API_KEY or len(clean_input) < 10:
+    if not api_key:
+        LAST_GEMINI_MG_ERROR["msg"] = "کلید GEMINI_API_KEY در فایل asli.yml یا Secrets خالی است."
+        return None
+    if len(clean_input) < 10:
+        LAST_GEMINI_MG_ERROR["msg"] = "متن خبر انتخاب‌شده بیش از حد کوتاه است."
         return None
 
     user_content = f"منبع خبر: {source_fa or 'نامشخص'}\n\nمتن خبر:\n{clean_input[:3200]}"
@@ -3527,21 +3535,40 @@ def generate_viral_mg_script(news_text, source_fa=""):
         }
     }
 
-    for model_name in _get_modern_gemini_candidates():
+    priority_models = []
+    for m in ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen"):
+        if m not in priority_models:
+            priority_models.append(m)
+    for m in _get_modern_gemini_candidates():
+        if m not in priority_models:
+            priority_models.append(m)
+
+    last_err = "پاسخی از سرور دریافت نشد"
+    for model_name in priority_models:
         try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={GEMINI_API_KEY}"
-            r = requests.post(url, json=payload, timeout=35)
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+            r = requests.post(url, json=payload, timeout=55)
             if r.status_code in (400, 404):
+                last_err = f"مدل {model_name}: خطای {r.status_code}"
+                continue
+            if r.status_code == 429:
+                last_err = "سهمیه رایگان لحظه‌ای Gemini پر شده است (کد 429)؛ ۱ دقیقه بعد دوباره بزنید."
                 continue
             if r.status_code != 200:
-                print(f"[ViralMG Gemini] {model_name} HTTP {r.status_code}")
+                last_err = f"خطای سرور گوگل ({r.status_code})"
+                print(f"[ViralMG Gemini] {model_name} HTTP {r.status_code}: {r.text[:180]}")
                 continue
+
             cands = r.json().get("candidates") or []
             if not cands:
+                last_err = "پاسخ خالی از مدل دریافت شد"
                 continue
             raw_out = "".join(p.get("text", "") for p in cands[0].get("content", {}).get("parts", [])).strip()
             raw_out = re.sub(r'^```(?:json)?\s*|\s*```$', '', raw_out, flags=re.DOTALL).strip()
-            parsed = json.loads(raw_out)
+            if "{" in raw_out and "}" in raw_out:
+                raw_out = raw_out[raw_out.find("{"):raw_out.rfind("}") + 1]
+
+            parsed = json.loads(raw_out, strict=False)
 
             tpl = str(parsed.get("template", "breaking") or "breaking").strip().lower()
             if tpl not in ("breaking", "stats", "quote"):
@@ -3585,6 +3612,7 @@ def generate_viral_mg_script(news_text, source_fa=""):
             question = _clean_editorial_text(to_fa_digits(parsed.get("question", ""))) or "دیدگاه شما چیست؟ (۱: موافق | ۲: مخالف)"
 
             GEMINI_ACTIVE_MODEL["name"] = model_name
+            LAST_GEMINI_MG_ERROR["msg"] = ""
             return {
                 "is_local": is_local,
                 "template": tpl,
@@ -3606,7 +3634,10 @@ def generate_viral_mg_script(news_text, source_fa=""):
                 "caption": str(parsed.get("caption", "") or "").replace("**", "").strip(),
             }
         except Exception as e:
+            last_err = f"خطای پردازش ({type(e).__name__})"
             print(f"[ViralMG Gemini] {model_name} error:", e)
+
+    LAST_GEMINI_MG_ERROR["msg"] = last_err
     return None
 
 
@@ -4736,7 +4767,7 @@ def produce_and_send_viral_mg(chat_id, news_text, source_fa="", photo_url=""):
     send_menu_keyboard(chat_id, "🎬 در حال تحلیل خبر، دریافت تصویر/ویدیوی HD و رندر موشن‌گرافیک استودیویی (v2)...\n⏳ (حدود ۴۰ تا ۶۰ ثانیه زمان می‌برد)")
     script = generate_viral_mg_script(news_text, source_fa=source_fa)
     if not script:
-        send_menu_keyboard(chat_id, "⚠ ارتباط با هوش مصنوعی Gemini برای ساخت سناریوی موشن‌گرافیک برقرار نشد.")
+        send_menu_keyboard(chat_id, f"⚠ خطا در ارتباط با Gemini:\n{LAST_GEMINI_MG_ERROR.get('msg', 'نامشخص')}")
         return
 
     mp4_bytes, info = render_viral_mg_video_mp4(script, photo_url=photo_url)
