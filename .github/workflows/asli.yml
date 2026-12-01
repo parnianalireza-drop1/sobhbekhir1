@@ -1,17 +1,14 @@
 name: Telegram Bot Daily 7-21
 
 on:
-  schedule:
-    - cron: '30 3 * * *'
   workflow_dispatch:
-
-concurrency:
-  group: bot-daily-7-21
-  cancel-in-progress: false
 
 permissions:
   contents: write
-  actions: write
+
+concurrency:
+  group: telegram-bot-runner
+  cancel-in-progress: false
 
 jobs:
   run-bot:
@@ -42,10 +39,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python boot.py
 
-      - name: Save state and restart only if before 21:00 Tehran
+      - name: Save state cleanly
         if: always()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
@@ -54,10 +49,4 @@ jobs:
             git commit -m "Update state" || true
             git pull --rebase --autostash origin main || git rebase --abort || true
             git push || true
-          fi
-          TEHRAN_HOUR=$((10#$(TZ='Asia/Tehran' date +%H)))
-          if [ "$TEHRAN_HOUR" -ge 7 ] && [ "$TEHRAN_HOUR" -lt 21 ]; then
-            gh workflow run asli.yml || true
-          else
-            echo "Outside 07:00-21:00 Tehran time. Sleeping until 07:00 tomorrow."
           fi
