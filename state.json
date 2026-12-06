@@ -1,6 +1,6 @@
 {
-  "last_morning_date": "2026-12-05",
-  "last_wake_notice_date": "2026-12-05",
+  "last_morning_date": "2026-12-06",
+  "last_wake_notice_date": "2026-12-06",
   "last_sleep_notice_date": "2026-12-05",
   "owner_chat_id": "30956754",
   "footer_text": "آخرین خبرهای شیراز",
@@ -713,22 +713,22 @@
       "msg_id": null
     },
     "eu_401879210": {
-      "h": 0,
-      "a": 0,
-      "ft": false,
+      "h": 3,
+      "a": 1,
+      "ft": true,
       "msg_id": null
     },
     "eu_401878747": {
       "h": 0,
       "a": 0,
-      "ft": false,
+      "ft": true,
       "msg_id": null
     },
     "eu_401879214": {
-      "h": 0,
-      "a": 0,
-      "ft": false,
-      "msg_id": null
+      "h": 1,
+      "a": 1,
+      "ft": true,
+      "msg_id": 1014
     },
     "eu_401882780": {
       "h": 1,
@@ -743,15 +743,15 @@
       "msg_id": null
     },
     "eu_401882777": {
-      "h": 0,
-      "a": 0,
-      "ft": false,
+      "h": 3,
+      "a": 1,
+      "ft": true,
       "msg_id": null
     },
     "eu_401882783": {
-      "h": 0,
-      "a": 0,
-      "ft": false,
+      "h": 4,
+      "a": 1,
+      "ft": true,
       "msg_id": null
     },
     "eu_401884712": {
@@ -785,6 +785,66 @@
       "msg_id": null
     },
     "eu_401884714": {
+      "h": 2,
+      "a": 1,
+      "ft": true,
+      "msg_id": null
+    },
+    "ir_ls_1918614": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401879212": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401878748": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401879209": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401882781": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401882785": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401882782": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401882784": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401884711": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401884710": {
       "h": 0,
       "a": 0,
       "ft": false,
