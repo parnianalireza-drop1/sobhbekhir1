@@ -1,12 +1,12 @@
 {
-  "last_morning_date": "2026-12-06",
-  "last_wake_notice_date": "2026-12-07",
+  "last_morning_date": "2026-12-08",
+  "last_wake_notice_date": "2026-12-08",
   "last_sleep_notice_date": "2026-12-07",
   "owner_chat_id": "30956754",
   "footer_text": "آخرین خبرهای شیراز",
   "reel_badge": "خبر فوری",
   "morning_hour": 7,
-  "awaiting_input": "viral_link",
+  "awaiting_input": "",
   "ig_target_page": "shirazlastnews",
   "ig_sessionid": "",
   "matches": {
@@ -851,6 +851,60 @@
       "msg_id": null
     },
     "eu_401882778": {
+      "h": 6,
+      "a": 1,
+      "ft": true,
+      "msg_id": null
+    },
+    "eu_401915290": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401915372": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401915289": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401915288": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401915286": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401915285": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401915284": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401915371": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401915287": {
       "h": 0,
       "a": 0,
       "ft": false,
