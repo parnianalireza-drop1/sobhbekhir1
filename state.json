@@ -973,5 +973,6 @@
   },
   "ig_story_first_seen": {
     "shirazlastnews": {}
-  }
+  },
+  "show_footer": false
 }
