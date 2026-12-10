@@ -576,17 +576,42 @@ def fetch_logo_circle(team_name_fa, fallback_url, diameter=96, is_large_ring=Fal
     return out
 
 
+FOOTER_ENABLED_RUNTIME = {"on": True}
+
+
 def paint_clean_bottom_gold_bar(base_img, footer_text):
+    if not FOOTER_ENABLED_RUNTIME.get("on", True) or not (footer_text or "").strip():
+        try:
+            px = base_img.getpixel((10, 1775))
+            if len(px) == 4 and px[3] < 25:
+                return
+            draw = ImageDraw.Draw(base_img)
+            sr, sg, sb = px[0], px[1], px[2]
+            for y in range(1780, 1920):
+                ratio = (y - 1780) / 140.0
+                r = int(sr * (1 - ratio * 0.45))
+                g = int(sg * (1 - ratio * 0.45))
+                b = int(sb * (1 - ratio * 0.45))
+                draw.line([(0, y), (1080, y)], fill=(r, g, b, 255))
+        except Exception:
+            pass
+        return
+
     draw = ImageDraw.Draw(base_img)
     for y in range(1782, 1920):
         ratio = (y - 1782) / 138.0
-        draw.line([(0, y), (1080, y)], fill=(int(240 - 45 * ratio), int(206 - 48 * ratio), int(132 - 45 * ratio), 255))
+        r = int(240 - 45 * ratio)
+        g = int(206 - 48 * ratio)
+        b = int(132 - 45 * ratio)
+        draw.line([(0, y), (1080, y)], fill=(r, g, b, 255))
     draw.line([(0, 1782), (1080, 1782)], fill=(255, 240, 185, 255), width=4)
 
     font = get_display_font(48)
     clean_text = to_fa_digits(strip_emojis_for_image(footer_text))
     bbox = draw.textbbox((0, 0), clean_text, font=font, direction="rtl", language="fa")
-    draw.text(((1080 - (bbox[2] - bbox[0])) / 2, 1852 - (bbox[3] - bbox[1]) / 2 - bbox[1]), clean_text, font=font, fill=(20, 18, 15, 255), direction="rtl", language="fa")
+    tw = bbox[2] - bbox[0]
+    th = bbox[3] - bbox[1]
+    draw.text(((1080 - tw) / 2, 1852 - th / 2 - bbox[1]), clean_text, font=font, fill=(20, 18, 15, 255), direction="rtl", language="fa")
 
 
 def get_match_numeric_stats(m):
@@ -833,6 +858,7 @@ def download_viral_video_from_url(url, dest_mp4_path):
 
 
 def build_reel_news_frame_overlay(badge_text, title_text, bottom_text):
+    show_bottom = bool(FOOTER_ENABLED_RUNTIME.get("on", True)) and bool((bottom_text or "").strip())
     overlay = None
     if os.path.exists("reel_frame.png"):
         try:
@@ -840,6 +866,8 @@ def build_reel_news_frame_overlay(badge_text, title_text, bottom_text):
             corner_px = cand.getpixel((10, 10))
             if corner_px[3] < 25:
                 overlay = cand
+                if not show_bottom:
+                    overlay.paste((0, 0, 0, 0), (0, 1390, 1080, 1920))
         except Exception:
             pass
 
@@ -849,7 +877,8 @@ def build_reel_news_frame_overlay(badge_text, title_text, bottom_text):
         draw.rounded_rectangle([80, 140, 380, 230], radius=22, fill=(230, 0, 0, 255))
         draw.rounded_rectangle([24, 1010, 1056, 1176], radius=18, fill=(14, 14, 14, 245))
         draw.rectangle([1034, 1010, 1056, 1176], fill=(230, 0, 0, 255))
-        draw.rounded_rectangle([60, 1430, 1020, 1620], radius=20, fill=(24, 24, 24, 245))
+        if show_bottom:
+            draw.rounded_rectangle([60, 1430, 1020, 1620], radius=20, fill=(24, 24, 24, 245))
 
     clean_badge = (badge_text or "").strip()
     if clean_badge:
@@ -863,8 +892,8 @@ def build_reel_news_frame_overlay(badge_text, title_text, bottom_text):
         draw_luxury_text(overlay, 530, 1060, mid_lines[0], 44, style="flat_white", use_display_font=False, max_width=930)
         draw_luxury_text(overlay, 530, 1126, mid_lines[1], 44, style="flat_white", use_display_font=False, max_width=930)
 
-    clean_bottom = (bottom_text or "").strip()
-    if clean_bottom:
+    if show_bottom:
+        clean_bottom = (bottom_text or "").strip()
         if "|" in clean_bottom:
             bot_lines = [p.strip() for p in clean_bottom.split("|", 1) if p.strip()]
         elif "\n" in clean_bottom:
@@ -1306,6 +1335,8 @@ def load_state():
         st["ig_target_page"] = DEFAULT_IG_PAGE
     if DEFAULT_IG_SESSION and not st.get("ig_sessionid"):
         st["ig_sessionid"] = DEFAULT_IG_SESSION
+        st.setdefault("show_footer", True)
+        FOOTER_ENABLED_RUNTIME["on"] = bool(st.get("show_footer", True))
     return st
 
 
@@ -2205,33 +2236,38 @@ def send_specific_league_matches(chat_id, lg_key, message_id=None):
         pass
 
 
-def send_settings_menu(chat_id, state):
+def send_settings_menu(chat_id, state, message_id=None):
     footer = state.get("footer_text", DEFAULT_FOOTER)
-    badge = state.get("reel_badge", DEFAULT_REEL_BADGE)
+    show_footer = bool(state.get("show_footer", True))
+    status_lbl = "✅ فعال" if show_footer else "❌ غیرفعال"
+    toggle_btn_txt = "🔴 غیرفعال کردن کادر امضای پایین" if show_footer else "🟢 فعال کردن کادر امضای پایین"
     hour = state.get("morning_hour", 7)
     text = (
         "⚙ تنظیمات و راهنمای ربات:\n\n"
-        f"🕒 ساعات فعالیت روزانه: {to_fa_digits(ACTIVE_START_HOUR)}:۰۰ صبح تا {to_fa_digits(ACTIVE_END_HOUR)}:۰۰ شب (تهران)\n"
-        f"📝 امضای پیش‌فرض (کادر پایین ریلز و پوسترها): «{footer}»\n"
-        f"🔴 برچسب پیش‌فرض کادر قرمز ریلزساز: «{badge}»\n"
-        f"⏰ ساعت ارسال صبحگاهی: {to_fa_digits(hour)}:۰۰ صبح\n\n"
-        "✨ ویرایش درجا با ریپلای روی عکس یا ویدیوی ریلز:\n"
-        "• بالا: متن کادر قرمز\n• وسط: متن کادر مشکی وسط\n• پایین: متن کادر مشکی پایین"
+        f"📝 متن امضای پایین پوسترها: «{footer}»\n"
+        f"🔲 وضعیت کادر امضای پایین (ریلز و پوستر): {status_lbl}\n"
+        f"⏰ ساعت ارسال خودکار صبحگاهی: ساعت {to_fa_digits(hour)}:۰۰ صبح\n\n"
+        "✨ ویرایش درجا با ریپلای:\n"
+        "روی هر عکس یا ویدیو Reply بزنید و بنویسید:\n"
+        "• تیتر: متن جدید\n• امضا: امضای جدید\n• ردیف ۱: عنوان | راست | چپ"
     )
     buttons = [
-        [{"text": "✏ تغییر امضای پایین پوسترها و ریلز", "callback_data": "set_footer"}],
-        [{"text": "🔴 تغییر برچسب پیش‌فرض کادر قرمز ریلز", "callback_data": "set_reel_badge"}],
+        [{"text": toggle_btn_txt, "callback_data": "toggle_footer"}],
+        [{"text": "✏ تغییر دائمی متن امضای پایین پوسترها", "callback_data": "set_footer"}],
         [
+            {"text": "⏰ ۶ صبح", "callback_data": "sethour_6"},
             {"text": "⏰ ۷ صبح", "callback_data": "sethour_7"},
-            {"text": "⏰ ۸ صبح", "callback_data": "sethour_8"},
-            {"text": "⏰ ۹ صبح", "callback_data": "sethour_9"}
+            {"text": "⏰ ۸ صبح", "callback_data": "sethour_8"}
         ]
     ]
-    requests.post(
-        f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage",
-        data={"chat_id": chat_id, "text": text, "reply_markup": json.dumps({"inline_keyboard": buttons})},
-        timeout=10
-    )
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/{'editMessageText' if message_id else 'sendMessage'}"
+    payload = {"chat_id": chat_id, "text": text, "reply_markup": json.dumps({"inline_keyboard": buttons})}
+    if message_id:
+        payload["message_id"] = message_id
+    try:
+        requests.post(url, data=payload, timeout=10)
+    except Exception:
+        pass
 
 
 def answer_callback(callback_id, text=""):
@@ -4942,6 +4978,14 @@ def handle_callback_query(chat_id, message_id, cb_id, data, state):
             answer_callback(cb_id, "🎬 ارسال به ریلزساز اختصاصی...")
             process_viral_video_request(chat_id, f"https://www.instagram.com/reel/{sc}/", "", state)
 
+    elif data == "toggle_footer":
+        new_val = not bool(state.get("show_footer", True))
+        state["show_footer"] = new_val
+        FOOTER_ENABLED_RUNTIME["on"] = new_val
+        save_state(state)
+        answer_callback(cb_id, "✅ کادر امضای پایین فعال شد" if new_val else "❌ کادر امضای پایین غیرفعال شد")
+        send_settings_menu(chat_id, state, message_id=message_id)
+        
     elif data == "set_footer":
         answer_callback(cb_id)
         state["awaiting_input"] = "footer"
