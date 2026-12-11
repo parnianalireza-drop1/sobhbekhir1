@@ -1,6 +1,6 @@
 {
-  "last_morning_date": "2026-12-10",
-  "last_wake_notice_date": "2026-12-10",
+  "last_morning_date": "2026-12-11",
+  "last_wake_notice_date": "2026-12-11",
   "last_sleep_notice_date": "2026-12-10",
   "owner_chat_id": "30956754",
   "footer_text": "آخرین خبرهای شیراز",
@@ -968,6 +968,18 @@
       "h": 0,
       "a": 1,
       "ft": true,
+      "msg_id": null
+    },
+    "eu_401882773": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401884704": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
       "msg_id": null
     }
   },
