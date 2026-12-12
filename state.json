@@ -1,6 +1,6 @@
 {
-  "last_morning_date": "2026-12-11",
-  "last_wake_notice_date": "2026-12-11",
+  "last_morning_date": "2026-12-12",
+  "last_wake_notice_date": "2026-12-12",
   "last_sleep_notice_date": "2026-12-11",
   "owner_chat_id": "30956754",
   "footer_text": "آخرین خبر های شیراز| shirazlastnews@",
@@ -973,13 +973,13 @@
     "eu_401882773": {
       "h": 0,
       "a": 0,
-      "ft": false,
+      "ft": true,
       "msg_id": null
     },
     "eu_401884704": {
-      "h": 0,
-      "a": 0,
-      "ft": false,
+      "h": 1,
+      "a": 3,
+      "ft": true,
       "msg_id": null
     },
     "ir_ls_1893577": {
@@ -993,6 +993,84 @@
       "a": 0,
       "ft": false,
       "msg_id": 1253
+    },
+    "eu_401879206": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401878744": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401878743": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401878742": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401882771": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401882767": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401882770": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401882775": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401884709": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401884703": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401884701": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401884708": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
+    },
+    "eu_401884705": {
+      "h": 0,
+      "a": 0,
+      "ft": false,
+      "msg_id": null
     }
   },
   "ig_story_first_seen": {
