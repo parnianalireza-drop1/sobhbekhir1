@@ -1,7 +1,7 @@
 {
   "last_morning_date": "2026-12-12",
   "last_wake_notice_date": "2026-12-12",
-  "last_sleep_notice_date": "2026-12-11",
+  "last_sleep_notice_date": "2026-12-12",
   "owner_chat_id": "30956754",
   "footer_text": "آخرین خبر های شیراز| shirazlastnews@",
   "reel_badge": "خبر فوری",
@@ -985,31 +985,31 @@
     "ir_ls_1893577": {
       "h": 0,
       "a": 0,
-      "ft": false,
+      "ft": true,
       "msg_id": 1244
     },
     "ir_ls_1893608": {
-      "h": 0,
+      "h": 2,
       "a": 0,
-      "ft": false,
-      "msg_id": 1253
+      "ft": true,
+      "msg_id": 1284
     },
     "eu_401879206": {
       "h": 0,
-      "a": 0,
-      "ft": false,
+      "a": 2,
+      "ft": true,
       "msg_id": null
     },
     "eu_401878744": {
       "h": 0,
-      "a": 0,
-      "ft": false,
+      "a": 3,
+      "ft": true,
       "msg_id": null
     },
     "eu_401878743": {
       "h": 0,
       "a": 0,
-      "ft": false,
+      "ft": true,
       "msg_id": null
     },
     "eu_401878742": {
@@ -1019,15 +1019,15 @@
       "msg_id": null
     },
     "eu_401882771": {
-      "h": 0,
-      "a": 0,
-      "ft": false,
+      "h": 3,
+      "a": 3,
+      "ft": true,
       "msg_id": null
     },
     "eu_401882767": {
-      "h": 0,
+      "h": 2,
       "a": 0,
-      "ft": false,
+      "ft": true,
       "msg_id": null
     },
     "eu_401882770": {
@@ -1043,27 +1043,27 @@
       "msg_id": null
     },
     "eu_401884709": {
-      "h": 0,
-      "a": 0,
-      "ft": false,
+      "h": 4,
+      "a": 2,
+      "ft": true,
       "msg_id": null
     },
     "eu_401884703": {
-      "h": 0,
-      "a": 0,
-      "ft": false,
+      "h": 4,
+      "a": 1,
+      "ft": true,
       "msg_id": null
     },
     "eu_401884701": {
-      "h": 0,
-      "a": 0,
-      "ft": false,
+      "h": 1,
+      "a": 4,
+      "ft": true,
       "msg_id": null
     },
     "eu_401884708": {
-      "h": 0,
-      "a": 0,
-      "ft": false,
+      "h": 2,
+      "a": 1,
+      "ft": true,
       "msg_id": null
     },
     "eu_401884705": {
